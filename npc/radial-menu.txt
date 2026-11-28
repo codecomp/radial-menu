@@ -1,0 +1,65 @@
+// Radial Menu: answers the client plugin's questions.
+//
+//   @radialmenu <request#> ping              -> "pong" (answers before touching anything else: is the script alive?)
+//   @radialmenu <request#> skills            -> "id:level|id:level|..."                ("-" when none)
+//   @radialmenu <request#> items <id> <id>.. -> "id:count:inventoryIndex|..."          (index -1 = unknown)
+//                                               the index is the SERVER's (counts from 0); the client adds 2 itself
+//   @radial                                  -> opens the settings window on the client
+//
+// Skill NAMES are not here: rAthena has no command that returns them (getskillname does not
+// exist and aborts the script). The client looks names and icons up in client/skill-data.js.
+//
+// NOTE: getskilllist and getinventorylist do not return a count. They fill
+// @skilllist_* / @inventorylist_* and set @skilllist_count / @inventorylist_count,
+// so the loops below read those (".@n = getskilllist();" aborts the script).
+-	script	RadialMenu	-1,{
+OnInit:
+	bindatcmd "radialmenu", strnpcinfo(3) + "::OnQuery", 0, 99;
+	bindatcmd "radial", strnpcinfo(3) + "::OnOpen", 0, 99;
+	debugmes "radial-menu: loaded";
+	end;
+
+OnOpen:
+	dispbottom "@@event radialmenu open";
+	end;
+
+OnQuery:
+	.@rid$ = .@atcmd_parameters$[0];
+	.@cmd$ = .@atcmd_parameters$[1];
+	.@out$ = "";
+
+	if (.@cmd$ == "ping") {
+		.@out$ = "pong";
+	} else if (.@cmd$ == "skills") {
+		getskilllist;
+		for (.@i = 0; .@i < @skilllist_count; .@i++) {
+			if (@skilllist_lv[.@i] < 1) continue;
+			if (.@out$ != "") .@out$ += "|";
+			.@out$ += "" + @skilllist_id[.@i] + ":" + @skilllist_lv[.@i];
+		}
+	} else if (.@cmd$ == "items") {
+		getinventorylist;
+		for (.@k = 2; .@k < getarraysize(.@atcmd_parameters$); .@k++) {
+			.@id = atoi(.@atcmd_parameters$[.@k]);
+			if (.@id <= 0) continue;
+			.@cnt = 0;
+			.@idx = -1;
+			for (.@i = 0; .@i < @inventorylist_count; .@i++) {
+				if (@inventorylist_id[.@i] != .@id) continue;
+				.@cnt += @inventorylist_amount[.@i];
+				if (.@idx < 0) .@idx = @inventorylist_idx[.@i];
+			}
+			if (.@out$ != "") .@out$ += "|";
+			.@out$ += .@id + ":" + .@cnt + ":" + .@idx;
+		}
+	}
+	if (.@out$ == "") .@out$ = "-";
+	debugmes "radial-menu: " + .@cmd$ + " -> " + getstrlen(.@out$) + " chars";
+
+	// chat lines are short, so split the answer; the client joins the parts in order
+	.@len = getstrlen(.@out$);
+	.@parts = (.@len + 89) / 90;
+	for (.@p = 0; .@p < .@parts; .@p++)
+		dispbottom "@@reply " + .@rid$ + " " + (.@p + 1) + "/" + .@parts + " " + substr(.@out$, .@p * 90, min(.@p * 90 + 89, .@len - 1));
+	end;
+}

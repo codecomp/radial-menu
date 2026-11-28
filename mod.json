@@ -1,0 +1,8 @@
+{
+    "name": "radial-menu",
+    "version": "0.3.0",
+    "description": "Hold a key to open a radial menu of your chosen skills and items at the mouse. Drift towards one and release to use it. Choose them, reorder them and change the hotkey from @radial or the ring button.",
+    "requires": { "era": "any" },
+    "renewalFolder": "renewal",
+    "prerenewalFolder": "pre-renewal"
+}
