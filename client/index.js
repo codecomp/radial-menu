@@ -10,7 +10,7 @@
  * Files (all flat in client/, because files next to index.js are what the app serves):
  *   geometry.js     pure wheel maths
  *   settings.js     defaults, sanitising, hotkey helpers, the settings/loadout store
- *   skill-info.js   skill names and icon aegisNames, looked up in skill-data.js (generated; exports SKILLS)
+ *   skill-info.js   skill names and icon names (aegisName), looked up in skill-data.js (generated; exports SKILLS)
  *   bridge.js       everything that talks to the game through `api`
  *   dom.js          small DOM helpers
  *   wheel.js        the wheel renderer + its CSS (used by both UIs)

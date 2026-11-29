@@ -213,6 +213,43 @@ export const createBridge = (api) => {
         return request;
     };
 
+    const logUse = (entry) => {
+        bridge.useLog.push({ ...entry, at: new Date().toISOString().slice(11, 23) });
+        if (bridge.useLog.length > 8) bridge.useLog.shift();
+        return entry;
+    };
+
+    /**
+     * Send a macro's command to the server as the player, the way the Companion Party Overhaul
+     * mod sends its orders. Fire and forget: the server's answer (if any) shows up in chat.
+     */
+    bridge.runCommand = (commandText) => {
+        if (!api.server || typeof api.server.command !== 'function') {
+            return logUse({ kind: 'macro', command: commandText, ok: false, why: 'api.server.command is missing' });
+        }
+        try {
+            const pending = api.server.command(commandText);
+            if (pending && typeof pending.catch === 'function') {
+                pending.catch((error) =>
+                    logUse({
+                        kind: 'macro',
+                        command: commandText,
+                        ok: false,
+                        why: `rejected: ${(error && error.message) || error}`,
+                    })
+                );
+            }
+            return logUse({ kind: 'macro', command: commandText, ok: true, via: 'api.server.command' });
+        } catch (error) {
+            return logUse({
+                kind: 'macro',
+                command: commandText,
+                ok: false,
+                why: `threw: ${(error && error.message) || error}`,
+            });
+        }
+    };
+
     /**
      * Borrow one hotbar slot: put the thing in it, then press it.
      * `candidateIds` is a list of things to try assigning (skills: [skillId]; items:
@@ -224,11 +261,7 @@ export const createBridge = (api) => {
             return { ok: false, why: 'api.actions.perform is missing' };
         }
         const attempts = [];
-        const recordUse = (result) => {
-            bridge.useLog.push({ kind, candidateIds, attempts, ...result, at: new Date().toISOString().slice(11, 23) });
-            if (bridge.useLog.length > 8) bridge.useLog.shift();
-            return result;
-        };
+        const recordUse = (result) => logUse({ kind, candidateIds, attempts, ...result });
         for (const id of candidateIds) {
             try {
                 const assigned = await actions.perform('shortcut:assign', { slot, kind, id });
@@ -287,7 +320,9 @@ export const createBridge = (api) => {
         const lines = [];
         lines.push('api: ' + bridge.describeApi());
         lines.push('snapshot keys: ' + bridge.describeSnapshot());
-        lines.push(`charKey: ${bridge.charKey()}`);
+        lines.push(
+            `charKey: ${bridge.charKey()}   api.server.command (macros): ${api.server && typeof api.server.command === 'function' ? 'yes' : 'NO'}`
+        );
         lines.push(`skill data (skill-data.js): ${countSkillData()} skills`);
         lines.push(
             `api.screens.image: ${api.screens && typeof api.screens.image === 'function' ? 'yes' : 'NO'}   last icon result: ${bridge.lastIconResult || 'none yet'}`

@@ -147,6 +147,14 @@ export const createUi = (params, api) => {
 
     /** Name / sub-label / whether it is usable right now, for a slot. */
     const describeSlot = (slot) => {
+        if (slot.type === 'macro') {
+            const macro = store.macros.find((entry) => entry.id === slot.id);
+            return {
+                name: macro ? macro.name : slot.name || 'Missing macro',
+                sub: macro ? macro.command : 'deleted',
+                known: !!macro,
+            };
+        }
         if (slot.type === 'item') {
             const stock = bridge.itemState.get(slot.id);
             const info = bridge.itemInfo(slot.id);
@@ -163,7 +171,19 @@ export const createUi = (params, api) => {
             known: bridge.skills ? !!learned : true,
         };
     };
-    const loadIcon = (slot) => (slot.type === 'item' ? bridge.itemIcon(slot.id) : bridge.skillIcon(slot.id));
+
+    /** The picture for a macro's { type: 'skill'|'item', id } icon, or null. */
+    const iconUrlFor = (icon) => {
+        if (!icon) return Promise.resolve(null);
+        return icon.type === 'item' ? bridge.itemIcon(icon.id) : bridge.skillIcon(icon.id);
+    };
+    const loadIcon = (slot) => {
+        if (slot.type === 'macro') {
+            const macro = store.macros.find((entry) => entry.id === slot.id);
+            return iconUrlFor(macro && macro.icon);
+        }
+        return slot.type === 'item' ? bridge.itemIcon(slot.id) : bridge.skillIcon(slot.id);
+    };
 
     const itemIds = () => store.loadout.filter((s) => s.type === 'item').map((s) => s.id);
     const refreshData = () => Promise.all([bridge.refreshSkills(), bridge.refreshItems(itemIds())]);
@@ -181,6 +201,7 @@ export const createUi = (params, api) => {
         onDispose,
         describeSlot,
         loadIcon,
+        iconUrlFor,
         skillById,
         refreshData,
         state: { capturing: null }, // set by the settings window while it waits for a hotkey

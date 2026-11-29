@@ -5,9 +5,12 @@
  */
 
 export const MOD_NAME = 'radial-menu';
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 
 export const MAX_SLOTS = 16;
+export const MAX_MACROS = 50;
+export const MAX_MACRO_NAME_LENGTH = 24;
+export const MAX_MACRO_COMMAND_LENGTH = 100;
 
 export const DEFAULTS = {
     hotkey: { code: 'Backquote', key: '`', ctrl: false, alt: false, shift: false },
@@ -54,13 +57,13 @@ export const sanitizeSettings = (raw) => {
     };
 };
 
-/** A slot is { type: 'skill'|'item', id, name?, level? }. */
+/** A slot is { type: 'skill'|'item'|'macro', id, name?, level? }. A macro slot's id points into the macro library. */
 export const sanitizeLoadout = (raw) => {
     if (!Array.isArray(raw)) return [];
     const seen = new Set();
     const out = [];
     for (const s of raw) {
-        if (!s || (s.type !== 'skill' && s.type !== 'item')) continue;
+        if (!s || (s.type !== 'skill' && s.type !== 'item' && s.type !== 'macro')) continue;
         const id = Number(s.id);
         const k = s.type + ':' + id;
         if (!Number.isInteger(id) || id <= 0 || seen.has(k)) continue;
@@ -75,6 +78,37 @@ export const sanitizeLoadout = (raw) => {
     }
     return out;
 };
+
+/**
+ * A macro command is an atcommand or charcommand: it has to start with @ or #.
+ * Anything else would be sent to the server as ordinary chat.
+ */
+export const isValidMacroCommand = (text) =>
+    typeof text === 'string' && text.length <= MAX_MACRO_COMMAND_LENGTH && /^[@#]\S/.test(text);
+
+/** Macro library entries are { id, name, command, icon: { type: 'skill'|'item', id } | null }. */
+export const sanitizeMacros = (raw) => {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const macros = [];
+    for (const entry of raw) {
+        if (!entry || typeof entry !== 'object') continue;
+        const id = Number(entry.id);
+        const name = typeof entry.name === 'string' ? entry.name.trim().slice(0, MAX_MACRO_NAME_LENGTH) : '';
+        const command = typeof entry.command === 'string' ? entry.command.trim() : '';
+        if (!Number.isInteger(id) || id <= 0 || seen.has(id) || !name || !isValidMacroCommand(command)) continue;
+        seen.add(id);
+        const icon = entry.icon;
+        const hasIcon =
+            icon && (icon.type === 'skill' || icon.type === 'item') && Number.isInteger(icon.id) && icon.id > 0;
+        macros.push({ id, name, command, icon: hasIcon ? { type: icon.type, id: icon.id } : null });
+        if (macros.length >= MAX_MACROS) break;
+    }
+    return macros;
+};
+
+/** The next unused macro id. */
+export const nextMacroId = (macros) => macros.reduce((highest, macro) => Math.max(highest, macro.id), 0) + 1;
 
 export const matchesHotkey = (e, hk) => {
     return (
@@ -129,6 +163,7 @@ const makePref = (api) => {
 export const createStore = (api, charKey = () => null) => {
     const pref = makePref(api);
     let settings = sanitizeSettings(pref.get('settings', null));
+    let macros = sanitizeMacros(pref.get('macros', []));
     let loadout = [];
     let loadoutKey = null;
     const subs = new Set();
@@ -152,6 +187,10 @@ export const createStore = (api, charKey = () => null) => {
         get loadoutKey() {
             return loadoutKey;
         },
+        /** The macro library: shared by every character, unlike the wheel. */
+        get macros() {
+            return macros;
+        },
         onChange(fn) {
             subs.add(fn);
             return () => subs.delete(fn);
@@ -169,6 +208,11 @@ export const createStore = (api, charKey = () => null) => {
         setLauncher(pos) {
             settings = sanitizeSettings({ ...settings, launcher: pos });
             pref.set('settings', settings);
+        },
+        setMacros(next) {
+            macros = sanitizeMacros(next);
+            pref.set('macros', macros);
+            emit('macros');
         },
         /** Load this character's wheel if the character changed. Returns the loadout. */
         ensureLoadout() {

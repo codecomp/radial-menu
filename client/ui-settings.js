@@ -7,6 +7,8 @@
 
 import { buildElement, getInitials, badgeColor, applyBadgeIcon } from './dom.js';
 import { buildWheel, wheelCss } from './wheel.js';
+import { MACRO_CSS, createMacroPicker } from './ui-macros.js';
+import { lookupSkill } from './skill-info.js';
 import { insertAt, insertIndexForDrop, pickSlot, swapItems } from './geometry.js';
 import { DEFAULTS, MAX_SLOTS, VERSION, describeHotkey } from './settings.js';
 
@@ -48,7 +50,9 @@ const CONFIG_CSS =
   font: 11px/1.4 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; user-select: text; }
 .rm .diag button { margin-right: 6px; }
 .rm .badge { border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #fff; background-size: cover; background-position: center; }
-` + wheelCss('.rm ');
+` +
+    wheelCss('.rm ') +
+    MACRO_CSS;
 
 /** Find the element a client window hands us to put content in. */
 const resolveBody = (w) => {
@@ -287,7 +291,11 @@ export const createSettingsUi = (context) => {
                     'div',
                     { class: 'slotrow' },
                     buildElement('span', { style: 'color:#8fa0c8;width:16px' }, i + 1),
-                    buildElement('span', { class: 'nm', title: m.name }, `${s.type === 'item' ? '◻ ' : ''}${m.name}`),
+                    buildElement(
+                        'span',
+                        { class: 'nm', title: m.name },
+                        `${{ item: '◻ ', macro: '▶ ' }[s.type] || ''}${m.name}`
+                    ),
                     makeSmallButton('↑', () => swapSlots(i, i - 1), i === 0),
                     makeSmallButton('↓', () => swapSlots(i, i + 1), i === loadout.length - 1),
                     makeSmallButton('✕', () => removeSlotAt(i))
@@ -295,6 +303,22 @@ export const createSettingsUi = (context) => {
             );
         });
     };
+
+    /** Make a picker row add its entry to the wheel: a click appends it, a drop on the preview inserts it there. */
+    const attachAddBehaviour = (row, entry, label) => {
+        row.addEventListener('mousedown', (event) =>
+            startDrag(event, {
+                label,
+                onClick: () => addSlot(entry),
+                onDrop: (dropEvent) => {
+                    const drop = stagePoint(dropEvent);
+                    if (drop.inside) addSlot(entry, insertIndexForDrop(drop.dx, drop.dy, store.loadout.length));
+                },
+            })
+        );
+    };
+
+    const macroPicker = createMacroPicker(context, { attachAddBehaviour });
 
     const pickerRow = (type, id, name, sub) => {
         const badge = buildElement('div', { class: 'badge' }, getInitials(name));
@@ -308,16 +332,10 @@ export const createSettingsUi = (context) => {
             buildElement('span', {}, name),
             buildElement('span', { class: 'sub' }, sub)
         );
-        const entry = { type, id, name, level: type === 'skill' ? (skillById().get(id) || {}).level : undefined };
-        row.addEventListener('mousedown', (ev) =>
-            startDrag(ev, {
-                label: name,
-                onClick: () => addSlot(entry),
-                onDrop: (up) => {
-                    const p = stagePoint(up);
-                    if (p.inside) addSlot(entry, insertIndexForDrop(p.dx, p.dy, store.loadout.length));
-                },
-            })
+        attachAddBehaviour(
+            row,
+            { type, id, name, level: type === 'skill' ? (skillById().get(id) || {}).level : undefined },
+            name
         );
         return row;
     };
@@ -325,25 +343,38 @@ export const createSettingsUi = (context) => {
     const renderPicker = () => {
         if (!ui.list) return;
         ui.tabs.forEach(([name, btn]) => btn.classList.toggle('on', ui.tab === name));
+        ui.itemToken++; // an item search still in flight belongs to a previous drawing; its answer must not land here
+        ui.search.style.display = '';
         const q = ui.search.value.trim().toLowerCase();
         ui.list.textContent = '';
         ui.pickerNote.textContent = '';
         ui.pickerNote.className = 'note';
+        if (ui.tab === 'macros') {
+            macroPicker.render({ list: ui.list, note: ui.pickerNote, search: ui.search });
+            return;
+        }
         if (ui.tab === 'skills') {
             ui.search.placeholder = 'Search learned skills';
             if (!bridge.skills) {
                 ui.pickerNote.className = 'note bad';
                 ui.pickerNote.textContent = bridge.skillsError
-                    ? "The server script isn't answering, so there is no skill list. Open Diagnostics > Run check for what to look at. You can still add skills by ID below."
+                    ? "The server script isn't answering, so there is no skill list. Open Diagnostics > Run check for what to look at."
                     : 'Asking the server for your skills…';
                 return;
             }
-            for (const sk of bridge.skills.filter((s) => !q || s.name.toLowerCase().includes(q))) {
-                ui.list.append(pickerRow('skill', sk.id, sk.name, `Lv ${sk.level}`));
+            // Only skills we have data for: the data holds usable skills only, so this hides passives (which can't be triggered).
+            const usable = bridge.skills.filter((skill) => lookupSkill(skill.id));
+            for (const skill of usable.filter((entry) => !q || entry.name.toLowerCase().includes(q))) {
+                ui.list.append(pickerRow('skill', skill.id, skill.name, `Lv ${skill.level}`));
             }
             if (!ui.list.children.length)
                 ui.list.append(buildElement('div', { class: 'note', style: 'padding:8px' }, 'No matching skills.'));
-            ui.pickerNote.textContent = 'Click to add, or drag onto the wheel.';
+            const hidden = bridge.skills.length - usable.length;
+            ui.pickerNote.textContent =
+                'Click to add, or drag onto the wheel.' +
+                (hidden
+                    ? ` ${hidden} learned skill${hidden === 1 ? ' is' : 's are'} hidden: passives, or not in skill-data.js.`
+                    : '');
             return;
         }
         ui.search.placeholder = 'Search items by name or ID';
@@ -411,27 +442,28 @@ export const createSettingsUi = (context) => {
 
     const buildConfig = () => {
         ui.win = makeWindow();
-        if (ui.win.onClose) ui.win.onClose(() => clearInterval(ui.poll));
+        if (ui.win.onClose) {
+            ui.win.onClose(() => {
+                clearInterval(ui.poll);
+                macroPicker.leave();
+            });
+        }
 
         ui.search = buildElement('input', { type: 'search' });
         ui.search.addEventListener('input', renderPicker);
         ui.list = buildElement('div', { class: 'list' });
         ui.pickerNote = buildElement('div', { class: 'note' });
-        ui.tabs = ['skills', 'items'].map((name) => {
-            const btn = buildElement('button', {}, name === 'skills' ? 'Skills' : 'Items');
+        const tabLabels = { skills: 'Skills', items: 'Items', macros: 'Macros' };
+        ui.tabs = Object.keys(tabLabels).map((name) => {
+            const btn = buildElement('button', {}, tabLabels[name]);
             btn.addEventListener('click', () => {
+                macroPicker.leave();
                 ui.tab = name;
                 ui.search.value = '';
                 renderPicker();
             });
             return [name, btn];
         });
-        const reload = buildElement('button', { title: 'Ask the server again' }, 'Refresh');
-        reload.addEventListener('click', async () => {
-            await context.refreshData();
-            refreshAll();
-        });
-
         ui.stage = buildElement('div', { class: 'stage' });
         ui.count = buildElement('span', {}, '0/' + MAX_SLOTS);
         ui.slotList = buildElement('div', { class: 'slots' });
@@ -499,7 +531,7 @@ export const createSettingsUi = (context) => {
                         'section',
                         {},
                         buildElement('h3', {}, 'Add to the wheel'),
-                        buildElement('div', { class: 'tabs' }, ...ui.tabs.map((t) => t[1]), reload),
+                        buildElement('div', { class: 'tabs' }, ...ui.tabs.map((t) => t[1])),
                         ui.search,
                         ui.list,
                         ui.pickerNote
@@ -573,7 +605,7 @@ export const createSettingsUi = (context) => {
         // the skill answer arrives a moment later; redraw when it does
         context.refreshData().then(() => ui.built && refreshAll());
         clearInterval(ui.poll);
-        ui.poll = setInterval(() => bridge.refreshSkills().then(() => renderPicker()), 5000);
+        ui.poll = setInterval(() => bridge.refreshSkills().then(() => ui.tab !== 'macros' && renderPicker()), 5000);
     };
     const toggle = () => {
         if (ui.built && ui.win.isOpen()) ui.win.hide();
@@ -590,6 +622,7 @@ export const createSettingsUi = (context) => {
     });
     onDispose(off);
     onDispose(() => clearInterval(ui.poll));
+    onDispose(() => macroPicker.leave());
 
     return { open, toggle, isOpen: () => ui.built && ui.win.isOpen(), report };
 };

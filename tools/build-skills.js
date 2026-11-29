@@ -13,6 +13,8 @@
 // id    = skill Id in skill_db.yml
 // name  = Description field (display name)
 // aegisName  = Name field (the AegisName, e.g. AC_SHOWER) lowercased
+//
+// Only active skills are written: anything whose TargetType is Passive (or missing, which defaults to Passive) is skipped.
 
 const fs = require('fs');
 const path = require('path');
@@ -131,8 +133,11 @@ function parseSkills(yml, renewal) {
         const aegis = /^    Name: (\w+)/m.exec(block)?.[1];
         const desc = /^    Description: (.*)$/m.exec(block)?.[1]?.trim();
         const max = Number(/^    MaxLevel: (\d+)/m.exec(block)?.[1] || 0);
+        // TargetType defaults to Passive when the field is missing, so only skills that name a non-passive target are active
+        const target = /^    TargetType: (\w+)/m.exec(block)?.[1] ?? 'Passive';
         // no name / description / max level, NPC-only skills and helper skills cannot be used by a player
         if (!aegis || !desc || !max || SKIP.has(aegis) || block.includes('\n      IsNpc: true')) continue;
+        if (target.toLowerCase() === 'passive') continue;
         if (!prefixes.has(aegis.split('_')[0])) continue;
         out.push({ id, name: desc.replace(/^"|"$/g, ''), aegisName: aegis.toLowerCase() });
     }

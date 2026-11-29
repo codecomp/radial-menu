@@ -89,7 +89,22 @@ export const createRadial = (context) => {
         if (slot) fireSlot(slot);
     };
 
+    /** A macro sends its command to the server. There is no reply to wait for, so say that it was sent. */
+    const fireMacro = (slot) => {
+        const macro = store.macros.find((entry) => entry.id === slot.id);
+        if (!macro)
+            return toast('That macro was deleted. Remove it from the wheel in the radial menu settings.', true, 3000);
+        const result = bridge.runCommand(macro.command);
+        bridge.lastUse = { type: 'macro', id: slot.id, ...result, at: new Date().toISOString() };
+        toast(
+            result.ok ? `Sent ${macro.command}` : `Couldn't send ${macro.command}. See radial menu > Diagnostics.`,
+            !result.ok,
+            result.ok ? 1200 : 3500
+        );
+    };
+
     const fireSlot = async (slot) => {
+        if (slot.type === 'macro') return fireMacro(slot);
         const description = describeSlot(slot);
         const hotbarOptions = { slot: currentSettings().scratchSlot, settleMs: currentSettings().settleMs };
         let result;

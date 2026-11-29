@@ -49,7 +49,8 @@ export const getInitials = (name) => {
 
 /** A stable colour for a badge, so the same skill or item always looks the same. */
 export const badgeColor = (type, id) => {
-    return `hsl(${((type === 'item' ? 160 : 0) + id * 47) % 360} 42% 40%)`;
+    const family = { item: 160, macro: 280 }[type] ?? 0;
+    return `hsl(${(family + id * 47) % 360} 42% 40%)`;
 };
 
 /** Replace a badge's initials with an icon image, when one is available. */
