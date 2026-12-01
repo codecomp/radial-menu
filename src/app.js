@@ -111,11 +111,19 @@ export const createApp = (api) => {
 
     /* ---- shared UI state ---- */
 
+    /**
+     * True while a character is in the game (from map:enter until leaving it). Out of the
+     * game the launcher is hidden and the settings window can't open (and closes if it was
+     * open: the loadout in it belongs to the character that just left). Starts true only
+     * when the mod loads with a character already in (a reload mid-game).
+     */
+    const inGame = createValue(bridge.charKey() != null);
+
     /** { open } for the settings window. A new object every time, so asking to open an open window shows it again. */
     const settingsOpen = createValue({ open: false });
     /** Set by <Settings /> once its window exists: { kind, isOpen() }. */
     let settingsWindow = null;
-    const openSettings = () => settingsOpen.set({ open: true });
+    const openSettings = () => inGame.get() && settingsOpen.set({ open: true });
     // Only when open: a window's hide() may call its onClose, which calls this again.
     const closeSettings = () => settingsOpen.get().open && settingsOpen.set({ open: false });
     const toggleSettings = () => {
@@ -126,6 +134,17 @@ export const createApp = (api) => {
 
     /** While the settings window waits for a new hotkey: a callback that takes the pressed key (null = cancelled). */
     const capture = createValue(null);
+
+    // Leaving the game (logout, character select, disconnect): close the settings window
+    // and drop anything it was in the middle of.
+    onDispose(
+        inGame.subscribe((now) => {
+            if (now) return;
+            capture.set(null);
+            typing.release();
+            closeSettings();
+        })
+    );
 
     /** The label that follows the mouse while something is dragged in the settings window: { label, x, y } or null. */
     const ghost = createValue(null);
@@ -146,8 +165,17 @@ export const createApp = (api) => {
     try {
         onDispose(
             api.on('map:enter', () => {
+                inGame.set(true);
                 store.ensureLoadout();
                 refreshData();
+            })
+        );
+        // 'exit' is a chosen leave (logout, back to character select); a lost connection
+        // only shows as map:leave with reason 'disconnected'.
+        onDispose(api.on('exit', () => inGame.set(false)));
+        onDispose(
+            api.on('map:leave', ({ reason } = {}) => {
+                if (reason === 'disconnected') inGame.set(false);
             })
         );
         onDispose(
@@ -190,6 +218,7 @@ export const createApp = (api) => {
         iconUrlFor,
         refreshData,
         settingsOpen,
+        inGame,
         openSettings,
         closeSettings,
         toggleSettings,

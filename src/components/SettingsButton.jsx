@@ -1,83 +1,37 @@
 /*
- * The launcher: a small round button that opens the settings window. Drag it to
- * move it (the spot is saved); it copies the look of the other mods' launchers so
- * they sit together as a column.
+ * The launcher: a small "Radial Menu" button that opens the settings window. Drag it
+ * to move it (the spot is saved). It looks like the other mods' launchers (off-white,
+ * blue border) and, like them, only shows while a character is in the game.
+ *
+ * It is rendered into its own host (see index.jsx), not the main overlay: the overlay
+ * sits above everything, but this button must stay under the game's windows.
  */
 
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useApp, useDrag, usePointerGuard } from '../hooks.js';
+import { useApp, useDrag, usePointerGuard, useValue } from '../hooks.js';
 
-/** The page plus every open shadow root in it (the game's windows live in them), except ours. */
-const collectRoots = (ownRoot) => {
-    const roots = [document];
-    for (let i = 0; i < roots.length && roots.length < 300; i++) {
-        let elements;
-        try {
-            elements = roots[i].querySelectorAll('*');
-        } catch {
-            continue;
-        }
-        for (const element of elements) {
-            if (element.shadowRoot && element.shadowRoot !== ownRoot) roots.push(element.shadowRoot);
-        }
-    }
-    return roots;
-};
+/** The button's CSS. Its host has no Tailwind; this is all it needs. */
+export const launcherCss = `
+.launcher { position: fixed; z-index: 8999; font: bold 11px Tahoma, sans-serif; padding: 4px 9px;
+  border: 1px solid #6d8fc2; border-radius: 4px; background: linear-gradient(#f4f7fd, #d5e0f2);
+  color: #1f3f73; cursor: pointer; user-select: none; white-space: nowrap; box-shadow: 0 1px 3px #0005; }
+.launcher:hover { border-color: #3c6fc0; color: #0d2b5a; }
+* { cursor: inherit !important; }
+`;
 
-/** The look of a button, as computed styles. Copied so ours matches the other mods' launchers. */
-const COPIED_LOOK = [
-    'width',
-    'height',
-    'borderTopWidth',
-    'borderTopStyle',
-    'borderTopColor',
-    'borderRadius',
-    'backgroundColor',
-    'backgroundImage',
-    'color',
-    'boxShadow',
-    'backdropFilter',
-    'opacity',
-];
-
-/**
- * Find another mod's launcher button (class "launcher") and give `button` the
- * same size, shape, colours and shadow. Returns true once it found one.
- */
-const copyLauncherLook = (button) => {
-    for (const root of collectRoots(button.getRootNode())) {
-        const sibling = root.querySelector('.launcher');
-        if (!sibling || sibling === button) continue;
-        const computed = window.getComputedStyle(sibling);
-        if (!/px$/.test(computed.width)) continue; // not laid out (hidden), try the next one
-        for (const property of COPIED_LOOK) button.style[property] = computed[property];
-        return true;
-    }
-    return false;
-};
+/** Roughly the button's size, to keep it on screen. */
+const WIDTH = 82;
+const HEIGHT = 24;
 
 /** Keep the button on screen. */
 const clampPosition = ({ right, top }) => ({
-    right: Math.min(innerWidth - 28, Math.max(4, right)),
-    top: Math.min(innerHeight - 28, Math.max(4, top)),
+    right: Math.min(innerWidth - WIDTH, Math.max(0, right)),
+    top: Math.min(innerHeight - HEIGHT, Math.max(0, top)),
 });
 
-const LauncherIcon = () => (
-    <svg
-        class="size-[62%]"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.8"
-        stroke-linecap="round"
-    >
-        <circle cx="12" cy="12" r="3" />
-        <path d="M12 3v4M12 17v4M3 12h4M17 12h4" />
-    </svg>
-);
-
 export const SettingsButton = () => {
-    const { store, toggleSettings } = useApp();
+    const { store, toggleSettings, inGame } = useApp();
+    const showing = useValue(inGame);
     const guard = usePointerGuard();
     const startDrag = useDrag();
     const button = useRef(null);
@@ -94,14 +48,7 @@ export const SettingsButton = () => {
         };
     }, [store]);
 
-    // Other mods' buttons may load after ours, so keep looking for a few seconds.
-    useEffect(() => {
-        let attempts = 0;
-        const timer = setInterval(() => {
-            if (!button.current || copyLauncherLook(button.current) || ++attempts > 20) clearInterval(timer);
-        }, 1500);
-        return () => clearInterval(timer);
-    }, []);
+    if (!showing) return null;
 
     // Drag to move (the spot is saved on release); a press that doesn't move is a click.
     const onMouseDown = (event) => {
@@ -123,17 +70,16 @@ export const SettingsButton = () => {
         });
     };
 
-    // "launcher" is not a style: it is how the mods find each other's buttons (see copyLauncherLook).
     return (
-        <button
+        <div
             ref={button}
-            class="launcher pointer-events-auto fixed grid size-6 place-items-center rounded-full border-rim/50 bg-wheel/90 p-0 text-ink hover:bg-selected"
-            title="Radial menu settings"
+            class="launcher"
+            title="Radial menu settings (@radial)"
             style={{ right: `${position.right}px`, top: `${position.top}px` }}
             {...guard}
             onMouseDown={onMouseDown}
         >
-            <LauncherIcon />
-        </button>
+            Radial Menu
+        </div>
     );
 };

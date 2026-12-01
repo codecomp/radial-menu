@@ -56,7 +56,7 @@ export const RadialMenu = () => {
         const openWheel = () => {
             const loadout = store.ensureLoadout();
             if (!loadout.length) {
-                toast('Radial menu is empty. Add skills or items in its settings (type @radial, or the ring button).');
+                toast('Radial menu is empty. Add skills or items in its settings (type @radial, or the Radial Menu button).');
                 return;
             }
             app.refreshData(); // answers land for the next open and for the fire-time checks

@@ -19,11 +19,12 @@ import { AppContext } from './hooks.js';
 import { createApp, exposeDebugHandle } from './app.js';
 import { MOD_NAME } from './settings.js';
 import { Settings } from './components/Settings.jsx';
-import { SettingsButton } from './components/SettingsButton.jsx';
+import { SettingsButton, launcherCss } from './components/SettingsButton.jsx';
 import { RadialMenu } from './components/RadialMenu.jsx';
 import { Toasts } from './components/Toasts.jsx';
 
 const HOST_ID = 'radial-menu-host';
+const BUTTON_HOST_ID = 'radial-menu-button';
 
 const showFatal = (msg) => {
     try {
@@ -46,6 +47,8 @@ export default (params, api) => {
 
     let host = null;
     let mount = null;
+    let buttonHost = null;
+    let buttonMount = null;
     let app = null;
     let hideDebugHandle = null;
     let cancelled = false;
@@ -54,10 +57,12 @@ export default (params, api) => {
         cancelled = true;
         document.removeEventListener('DOMContentLoaded', start);
         if (mount) render(null, mount); // unmount the Preact tree (runs effect cleanups)
+        if (buttonMount) render(null, buttonMount);
         if (app) app.dispose();
         if (hideDebugHandle) hideDebugHandle();
         if (host) host.remove();
-        host = mount = app = hideDebugHandle = null;
+        if (buttonHost) buttonHost.remove();
+        host = mount = buttonHost = buttonMount = app = hideDebugHandle = null;
     };
 
     const start = () => {
@@ -66,6 +71,7 @@ export default (params, api) => {
             // Tear down a previous load (e.g. a hot reload without dispose).
             if (window.__RADIAL && window.__RADIAL.dispose) window.__RADIAL.dispose();
             document.getElementById(HOST_ID)?.remove();
+            document.getElementById(BUTTON_HOST_ID)?.remove();
 
             // Zero-size fixed host so it never affects the page's layout or catches clicks itself.
             host = document.createElement('div');
@@ -91,12 +97,29 @@ export default (params, api) => {
                 <AppContext.Provider value={app}>
                     <>
                         <Settings />
-                        <SettingsButton />
                         <RadialMenu />
                         <Toasts />
                     </>
                 </AppContext.Provider>,
                 mount
+            );
+
+            // The launcher gets a host of its own with no z-index, so the button's own
+            // (low) z-index applies on the page and the game's windows can cover it.
+            // Inside the main host it would sit above everything.
+            buttonHost = document.createElement('div');
+            buttonHost.id = BUTTON_HOST_ID;
+            const buttonRoot = buttonHost.attachShadow({ mode: 'open' });
+            const buttonStyle = document.createElement('style');
+            buttonStyle.textContent = launcherCss;
+            buttonMount = document.createElement('div');
+            buttonRoot.append(buttonStyle, buttonMount);
+            document.body.append(buttonHost);
+            render(
+                <AppContext.Provider value={app}>
+                    <SettingsButton />
+                </AppContext.Provider>,
+                buttonMount
             );
         } catch (e) {
             console.error(`[${MOD_NAME}]`, e);
