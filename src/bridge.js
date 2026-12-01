@@ -112,15 +112,21 @@ export const createBridge = (api) => {
         return bridge.skillsRequest;
     };
 
+    /** Ask about the items in batches of this many (one wheel's worth), to keep each request short. */
+    const ITEMS_PER_REQUEST = 16;
+
     bridge.refreshItems = async (itemIds) => {
-        const ids = [...new Set(itemIds)].filter((id) => id > 0).slice(0, 16);
-        if (!ids.length) return;
-        try {
-            const reply = parseItems(await bridge.askServer('items ' + ids.join(' ')));
-            for (const id of ids) bridge.itemState.set(id, reply.get(id) || { count: 0, idx: null });
-            bridge.itemsError = null;
-        } catch (error) {
-            bridge.itemsError = (error && error.message) || String(error);
+        const ids = [...new Set(itemIds)].filter((id) => id > 0);
+        for (let start = 0; start < ids.length; start += ITEMS_PER_REQUEST) {
+            const batch = ids.slice(start, start + ITEMS_PER_REQUEST);
+            try {
+                const reply = parseItems(await bridge.askServer('items ' + batch.join(' ')));
+                for (const id of batch) bridge.itemState.set(id, reply.get(id) || { count: 0, idx: null });
+                bridge.itemsError = null;
+            } catch (error) {
+                bridge.itemsError = (error && error.message) || String(error);
+                return;
+            }
         }
     };
 

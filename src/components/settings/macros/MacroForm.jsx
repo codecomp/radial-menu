@@ -62,7 +62,7 @@ export const MacroForm = ({ draft, onChange, onChooseIcon, onDone }) => {
 
     const remove = () => {
         const macroId = draft.id;
-        store.setLoadout(store.loadout.filter((slot) => !(slot.type === 'macro' && slot.id === macroId)));
+        store.removeMacroEverywhere(macroId);
         store.setMacros(store.macros.filter((macro) => macro.id !== macroId));
         onDone();
     };

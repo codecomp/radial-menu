@@ -1,6 +1,6 @@
 /*
- * Settings utility: defaults, sanitising, hotkey helpers, and the store that
- * keeps settings (global) and the loadout (per character) in api.preferences.
+ * Settings utility: defaults, sanitising, trigger helpers, and the store that
+ * keeps settings (global) and the wheels (per character) in api.preferences.
  * No DOM here.
  */
 
@@ -10,13 +10,20 @@ export const MOD_NAME = 'radial-menu';
 export const VERSION = '0.5.0';
 
 export const MAX_SLOTS = 16;
+export const MAX_WHEELS = 8;
+export const MAX_WHEEL_NAME_LENGTH = 20;
 export const MAX_MACROS = 50;
 export const MAX_MACRO_NAME_LENGTH = 24;
 export const MAX_MACRO_COMMAND_LENGTH = 100;
 
+/** The trigger a character's first wheel gets. */
+export const DEFAULT_TRIGGER = { kind: 'key', code: 'Backquote', key: '`', ctrl: false, alt: false, shift: false };
+
+/** Mouse buttons a wheel can open from (MouseEvent.button). Left and right click stay with the game. */
+export const MOUSE_BUTTONS = { 1: 'Middle mouse', 3: 'Mouse back', 4: 'Mouse forward' };
+
 export const DEFAULTS = {
-    hotkey: { code: 'Backquote', key: '`', ctrl: false, alt: false, shift: false },
-    mode: 'release', // 'release' = key up uses it, 'drift' = uses it once you drift far enough
+    mode: 'release', // 'release' = letting go uses it, 'drift' = uses it once you drift far enough
     size: 100, // percent
     deadZone: 28, // px of drift before anything highlights
     driftDistance: 90, // px, drift mode only
@@ -34,16 +41,8 @@ export const clamp = (v, lo, hi, d) => {
 
 export const sanitizeSettings = (raw) => {
     const r = raw && typeof raw === 'object' ? raw : {};
-    const hk = r.hotkey && typeof r.hotkey.code === 'string' ? r.hotkey : DEFAULTS.hotkey;
     const la = r.launcher && typeof r.launcher === 'object' ? r.launcher : {};
     return {
-        hotkey: {
-            code: String(hk.code),
-            key: String(hk.key ?? hk.code),
-            ctrl: !!hk.ctrl,
-            alt: !!hk.alt,
-            shift: !!hk.shift,
-        },
         mode: r.mode === 'drift' ? 'drift' : 'release',
         size: clamp(r.size, 60, 150, DEFAULTS.size),
         deadZone: clamp(r.deadZone, 10, 80, DEFAULTS.deadZone),
@@ -60,7 +59,7 @@ export const sanitizeSettings = (raw) => {
 };
 
 /** A slot is { type: 'skill'|'item'|'macro', id, name?, level? }. A macro slot's id points into the macro library. */
-export const sanitizeLoadout = (raw) => {
+export const sanitizeSlots = (raw) => {
     if (!Array.isArray(raw)) return [];
     const seen = new Set();
     const out = [];
@@ -79,6 +78,83 @@ export const sanitizeLoadout = (raw) => {
         if (out.length >= MAX_SLOTS) break;
     }
     return out;
+};
+
+/**
+ * A trigger is { kind: 'key', code, key, ctrl, alt, shift } or { kind: 'mouse', button, ctrl, alt, shift },
+ * or null (not set). A hotkey saved before there were several wheels has no kind: it is a key.
+ */
+export const sanitizeTrigger = (raw) => {
+    if (!raw || typeof raw !== 'object') return null;
+    const mods = { ctrl: !!raw.ctrl, alt: !!raw.alt, shift: !!raw.shift };
+    if (raw.kind === 'mouse') {
+        const button = Number(raw.button);
+        return MOUSE_BUTTONS[button] ? { kind: 'mouse', button, ...mods } : null;
+    }
+    if (typeof raw.code !== 'string' || !raw.code) return null;
+    return { kind: 'key', code: raw.code, key: String(raw.key ?? raw.code), ...mods };
+};
+
+/** Is `event` (a keyboard or mouse event) this trigger being pressed? */
+export const matchesTrigger = (event, trigger) => {
+    if (!trigger) return false;
+    if (trigger.kind === 'mouse' ? event.button !== trigger.button : event.code !== trigger.code) return false;
+    return (
+        !!event.ctrlKey === trigger.ctrl &&
+        !!event.altKey === trigger.alt &&
+        !!event.shiftKey === trigger.shift &&
+        !event.metaKey
+    );
+};
+
+export const sameTrigger = (a, b) =>
+    !!a &&
+    !!b &&
+    a.kind === b.kind &&
+    (a.kind === 'mouse' ? a.button === b.button : a.code === b.code) &&
+    a.ctrl === b.ctrl &&
+    a.alt === b.alt &&
+    a.shift === b.shift;
+
+export const describeTrigger = (trigger) => {
+    if (!trigger) return 'Not set';
+    let main;
+    if (trigger.kind === 'mouse') main = MOUSE_BUTTONS[trigger.button];
+    else {
+        const k = trigger.key && trigger.key.length === 1 ? trigger.key.toUpperCase() : trigger.key || trigger.code;
+        main = k === ' ' ? 'Space' : k;
+    }
+    return [trigger.ctrl && 'Ctrl', trigger.alt && 'Alt', trigger.shift && 'Shift', main].filter(Boolean).join('+');
+};
+
+/**
+ * A character's wheels: [{ id, name, trigger, slots }]. Ids are unique; a trigger already
+ * used by an earlier wheel is dropped (two wheels can't open from the same key).
+ */
+export const sanitizeWheels = (raw) => {
+    if (!Array.isArray(raw)) return [];
+    const wheels = [];
+    for (const entry of raw) {
+        if (!entry || typeof entry !== 'object') continue;
+        const id = Number(entry.id);
+        if (!Number.isInteger(id) || id <= 0 || wheels.some((wheel) => wheel.id === id)) continue;
+        let trigger = sanitizeTrigger(entry.trigger);
+        if (wheels.some((wheel) => sameTrigger(wheel.trigger, trigger))) trigger = null;
+        const name =
+            (typeof entry.name === 'string' ? entry.name.trim().slice(0, MAX_WHEEL_NAME_LENGTH) : '') ||
+            `Wheel ${wheels.length + 1}`;
+        wheels.push({ id, name, trigger, slots: sanitizeSlots(entry.slots) });
+        if (wheels.length >= MAX_WHEELS) break;
+    }
+    return wheels;
+};
+
+/** A name like "Wheel 3" that no wheel has yet. */
+const freshWheelName = (wheels) => {
+    for (let n = wheels.length + 1; ; n++) {
+        const name = `Wheel ${n}`;
+        if (!wheels.some((wheel) => wheel.name === name)) return name;
+    }
 };
 
 /**
@@ -112,21 +188,6 @@ export const sanitizeMacros = (raw) => {
 /** The next unused macro id. */
 export const nextMacroId = (macros) => macros.reduce((highest, macro) => Math.max(highest, macro.id), 0) + 1;
 
-export const matchesHotkey = (e, hk) => {
-    return (
-        e.code === hk.code &&
-        !!e.ctrlKey === hk.ctrl &&
-        !!e.altKey === hk.alt &&
-        !!e.shiftKey === hk.shift &&
-        !e.metaKey
-    );
-};
-
-export const describeHotkey = (hk) => {
-    const k = hk.key && hk.key.length === 1 ? hk.key.toUpperCase() : hk.key || hk.code;
-    return [hk.ctrl && 'Ctrl', hk.alt && 'Alt', hk.shift && 'Shift', k === ' ' ? 'Space' : k].filter(Boolean).join('+');
-};
-
 /** api.preferences when the client has it, localStorage otherwise. */
 const makePref = (api) => {
     const has = !!(api && api.preferences && typeof api.preferences.get === 'function');
@@ -158,16 +219,26 @@ const makePref = (api) => {
 };
 
 /**
- * The one place settings and the loadout live. UI code reads store.settings /
- * store.loadout, changes them through the methods, and subscribes with onChange
- * ('settings' | 'loadout') to redraw.
+ * The one place settings and the wheels live. UI code reads store.settings /
+ * store.wheels / store.loadout, changes them through the methods, and subscribes
+ * with onChange ('settings' | 'wheels' | 'macros') to redraw.
+ *
+ * The settings window edits one wheel at a time (store.editingId): store.loadout is
+ * that wheel's slots, and the *Loadout methods change that wheel.
  */
 export const createStore = (api, charKey = () => null) => {
     const pref = makePref(api);
-    let settings = sanitizeSettings(pref.get('settings', null));
+    const rawSettings = pref.get('settings', null);
+    // Before there were several wheels, the one hotkey lived in the settings. Saving the settings
+    // drops it, so keep it on its own for characters whose wheel hasn't been moved over yet.
+    const oldHotkey = sanitizeTrigger(rawSettings && rawSettings.hotkey);
+    if (oldHotkey) pref.set('legacyHotkey', oldHotkey);
+    const legacyTrigger = sanitizeTrigger(pref.get('legacyHotkey', null)) || DEFAULT_TRIGGER;
+    let settings = sanitizeSettings(rawSettings);
     let macros = sanitizeMacros(pref.get('macros', []));
-    let loadout = [];
-    let loadoutKey = null;
+    let wheels = [];
+    let wheelsKey = null;
+    let editingId = null;
     const subs = new Set();
     const emit = (kind) =>
         subs.forEach((fn) => {
@@ -178,18 +249,58 @@ export const createStore = (api, charKey = () => null) => {
             }
         });
 
+    /** This character's wheels. A character from before there were several gets its old wheel as "Wheel 1". */
+    const loadWheels = (k) => {
+        const saved = sanitizeWheels(pref.get('wheels:' + k, null));
+        if (saved.length) return saved;
+        const migrated = sanitizeWheels([
+            { id: 1, name: 'Wheel 1', trigger: legacyTrigger, slots: pref.get('loadout:' + k, []) },
+        ]);
+        pref.set('wheels:' + k, migrated);
+        return migrated;
+    };
+
+    const editing = () => wheels.find((wheel) => wheel.id === editingId) || wheels[0];
+
+    const saveWheels = (next) => {
+        wheels = sanitizeWheels(next);
+        if (!wheels.some((wheel) => wheel.id === editingId)) editingId = wheels[0] ? wheels[0].id : null;
+        pref.set('wheels:' + wheelsKey, wheels);
+        emit('wheels');
+    };
+
+    const changeWheel = (id, change) => {
+        store.ensureWheels();
+        saveWheels(wheels.map((wheel) => (wheel.id === id ? { ...wheel, ...change(wheel) } : wheel)));
+    };
+
     const store = {
         backend: pref.backend,
         get settings() {
             return settings;
         },
+        /** This character's wheels: [{ id, name, trigger, slots }]. */
+        get wheels() {
+            return wheels;
+        },
+        get wheelsKey() {
+            return wheelsKey;
+        },
+        /** The id of the wheel the settings window is editing. */
+        get editingId() {
+            const wheel = editing();
+            return wheel ? wheel.id : null;
+        },
+        /** The wheel the settings window is editing, or undefined before any are loaded. */
+        get editingWheel() {
+            return editing();
+        },
+        /** The slots of the wheel being edited. */
         get loadout() {
-            return loadout;
+            const wheel = editing();
+            return wheel ? wheel.slots : [];
         },
-        get loadoutKey() {
-            return loadoutKey;
-        },
-        /** The macro library: shared by every character, unlike the wheel. */
+        /** The macro library: shared by every character, unlike the wheels. */
         get macros() {
             return macros;
         },
@@ -216,28 +327,83 @@ export const createStore = (api, charKey = () => null) => {
             pref.set('macros', macros);
             emit('macros');
         },
-        /** Load this character's wheel if the character changed. Returns the loadout. */
-        ensureLoadout() {
+        /** Load this character's wheels if the character changed. Returns them. */
+        ensureWheels() {
             const k = charKey() || 'unassigned';
-            if (k !== loadoutKey) {
-                loadoutKey = k;
-                loadout = sanitizeLoadout(pref.get('loadout:' + k, []));
-                emit('loadout');
+            if (k !== wheelsKey) {
+                wheelsKey = k;
+                wheels = loadWheels(k);
+                editingId = wheels[0] ? wheels[0].id : null;
+                emit('wheels');
             }
-            return loadout;
+            return wheels;
+        },
+        /** Edit this wheel in the settings window. */
+        selectWheel(id) {
+            if (id === editingId || !wheels.some((wheel) => wheel.id === id)) return;
+            editingId = id;
+            emit('wheels');
+        },
+        /** Add an empty wheel with no trigger and select it. Returns null, or 'full'. */
+        addWheel() {
+            store.ensureWheels();
+            if (wheels.length >= MAX_WHEELS) return 'full';
+            const id = wheels.reduce((highest, wheel) => Math.max(highest, wheel.id), 0) + 1;
+            editingId = id;
+            saveWheels([...wheels, { id, name: freshWheelName(wheels), trigger: null, slots: [] }]);
+            return null;
+        },
+        /** Delete a wheel. The last one stays. */
+        removeWheel(id) {
+            store.ensureWheels();
+            if (wheels.length <= 1) return;
+            const index = wheels.findIndex((wheel) => wheel.id === id);
+            if (index < 0) return;
+            const next = wheels.filter((wheel) => wheel.id !== id);
+            if (editingId === id) editingId = next[Math.max(0, index - 1)].id;
+            saveWheels(next);
+        },
+        renameWheel(id, name) {
+            const trimmed = String(name || '')
+                .trim()
+                .slice(0, MAX_WHEEL_NAME_LENGTH);
+            if (trimmed) changeWheel(id, () => ({ name: trimmed }));
+        },
+        /** Returns null when set, or { takenBy: name } when another wheel already opens from it. */
+        setWheelTrigger(id, trigger) {
+            store.ensureWheels();
+            const clean = sanitizeTrigger(trigger);
+            const other = wheels.find((wheel) => wheel.id !== id && sameTrigger(wheel.trigger, clean));
+            if (other) return { takenBy: other.name };
+            changeWheel(id, () => ({ trigger: clean }));
+            return null;
+        },
+        /** The wheel that `event` (a key or mouse press) opens, or undefined. */
+        wheelFor(event) {
+            return store.ensureWheels().find((wheel) => matchesTrigger(event, wheel.trigger));
+        },
+        /** Take a macro off every one of this character's wheels. */
+        removeMacroEverywhere(macroId) {
+            store.ensureWheels();
+            saveWheels(
+                wheels.map((wheel) => ({
+                    ...wheel,
+                    slots: wheel.slots.filter((slot) => !(slot.type === 'macro' && slot.id === macroId)),
+                }))
+            );
         },
         setLoadout(next) {
-            store.ensureLoadout();
-            loadout = sanitizeLoadout(next);
-            pref.set('loadout:' + loadoutKey, loadout);
-            emit('loadout');
+            store.ensureWheels();
+            const wheel = editing();
+            if (wheel) changeWheel(wheel.id, () => ({ slots: sanitizeSlots(next) }));
         },
         /**
-         * Put { type, id, name?, level? } on the wheel at `index` (the end by default).
+         * Put { type, id, name?, level? } on the wheel being edited at `index` (the end by default).
          * Returns null when added, or why not: 'full' | 'duplicate'.
          */
         addToLoadout(entry, index) {
-            const current = store.ensureLoadout();
+            store.ensureWheels();
+            const current = store.loadout;
             if (current.length >= MAX_SLOTS) return 'full';
             if (current.some((slot) => slot.type === entry.type && slot.id === entry.id)) return 'duplicate';
             const { type, id, name, level } = entry;

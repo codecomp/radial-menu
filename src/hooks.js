@@ -46,8 +46,8 @@ export const useValue = (value) => {
 };
 
 /**
- * Re-render whenever the store changes (settings, loadout or macros), and return the store.
- * Read store.settings / store.loadout / store.macros during render as usual.
+ * Re-render whenever the store changes (settings, wheels or macros), and return the store.
+ * Read store.settings / store.wheels / store.loadout / store.macros during render as usual.
  */
 export const useStore = () => {
     const { store } = useApp();

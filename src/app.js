@@ -6,7 +6,7 @@
  */
 
 import { createBridge, REQUEST_CMD } from './bridge.js';
-import { createStore, MOD_NAME, VERSION } from './settings.js';
+import { createStore, describeTrigger, MOD_NAME, VERSION } from './settings.js';
 import { createValue } from './hooks.js';
 
 export const createApp = (api) => {
@@ -106,8 +106,11 @@ export const createApp = (api) => {
         return icon.type === 'item' ? bridge.itemIcon(icon.id) : bridge.skillIcon(icon.id);
     };
 
-    const itemIds = () => store.loadout.filter((slot) => slot.type === 'item').map((slot) => slot.id);
-    const refreshData = () => Promise.all([bridge.refreshSkills(), bridge.refreshItems(itemIds())]);
+    /** The item ids on `slots`, or on every one of this character's wheels by default. */
+    const itemIds = (slots = store.wheels.flatMap((wheel) => wheel.slots)) =>
+        slots.filter((slot) => slot.type === 'item').map((slot) => slot.id);
+    /** Ask the server for skills and item counts; for the items on `slots` only, if given. */
+    const refreshData = (slots) => Promise.all([bridge.refreshSkills(), bridge.refreshItems(itemIds(slots))]);
 
     /* ---- shared UI state ---- */
 
@@ -150,12 +153,16 @@ export const createApp = (api) => {
     const ghost = createValue(null);
 
     const report = async () => {
-        store.ensureLoadout();
+        store.ensureWheels();
         return [
             `Radial Menu ${VERSION}`,
             `window: ${settingsWindow ? settingsWindow.kind : 'not built'}   storage: ${store.backend}`,
             `settings: ${JSON.stringify(store.settings)}`,
-            `loadout (${store.loadoutKey}): ${JSON.stringify(store.loadout)}`,
+            `wheels (${store.wheelsKey}):`,
+            ...store.wheels.map(
+                (wheel) =>
+                    `  ${wheel.id} "${wheel.name}" on ${describeTrigger(wheel.trigger)}: ${JSON.stringify(wheel.slots)}`
+            ),
             await bridge.report(),
         ].join('\n');
     };
@@ -166,7 +173,7 @@ export const createApp = (api) => {
         onDispose(
             api.on('map:enter', () => {
                 inGame.set(true);
-                store.ensureLoadout();
+                store.ensureWheels();
                 refreshData();
             })
         );
@@ -250,8 +257,8 @@ export const exposeDebugHandle = (app, dispose) => {
         get settings() {
             return store.settings;
         },
-        get loadout() {
-            return store.loadout;
+        get wheels() {
+            return store.wheels;
         },
     };
     return () => {

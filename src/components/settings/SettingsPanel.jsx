@@ -1,6 +1,6 @@
 /*
  * What is inside the settings window: pick skills, items and macros, see and
- * reorder the wheel, change the hotkey and behaviour, run diagnostics.
+ * manage the wheels and their keys, change behaviour, run diagnostics.
  */
 
 import { useEffect } from 'preact/hooks';
@@ -16,7 +16,7 @@ const SKILL_POLL_MS = 5000;
 
 export const SettingsPanel = ({ open }) => {
     const app = useApp();
-    useStore(); // redraw on any settings, loadout or macro change
+    useStore(); // redraw on any settings, wheel or macro change
     const redraw = useRedraw();
 
     // While open: load this character's wheel, and redraw as the server's answers come in.
@@ -27,7 +27,7 @@ export const SettingsPanel = ({ open }) => {
         }
         let live = true;
         const redrawIfLive = () => live && redraw();
-        app.store.ensureLoadout();
+        app.store.ensureWheels();
         app.refreshData().then(redrawIfLive);
         const poll = setInterval(() => app.bridge.refreshSkills().then(redrawIfLive), SKILL_POLL_MS);
         return () => {

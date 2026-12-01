@@ -1,12 +1,13 @@
 /*
- * The radial overlay: hold the hotkey, the wheel opens at the mouse, drift to a
- * slot, release to use it. Owns the key/mouse handling; firing is in fire.js.
+ * The radial overlay: hold a wheel's key or mouse button, that wheel opens at the
+ * mouse, drift to a slot, release to use it. Owns the key/mouse handling; firing
+ * is in fire.js.
  */
 
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp } from '../hooks.js';
 import { clampCenter, pickSlot } from '../geometry.js';
-import { matchesHotkey } from '../settings.js';
+import { MOUSE_BUTTONS } from '../settings.js';
 import { fireSlot } from '../fire.js';
 import { Wheel, wheelSize } from './Wheel.jsx';
 
@@ -38,7 +39,8 @@ export const RadialMenu = () => {
     // Everything the window listeners need between events. Not state: they must see it immediately.
     const wheel = useRef({
         open: false,
-        held: false,
+        held: null, // the trigger being held down, or null
+        swallowUp: null, // a mouse button whose release must not reach the page (just captured as a trigger)
         slots: [],
         px: 0,
         py: 0,
@@ -53,13 +55,15 @@ export const RadialMenu = () => {
         const { store, toast, suspendInput, capture } = app;
         const settings = () => store.settings;
 
-        const openWheel = () => {
-            const loadout = store.ensureLoadout();
+        const openWheel = (def) => {
+            const loadout = def.slots;
             if (!loadout.length) {
-                toast('Radial menu is empty. Add skills or items in its settings (type @radial, or the Radial Menu button).');
+                toast(
+                    `"${def.name}" is empty. Add skills or items in its settings (type @radial, or the Radial Menu button).`
+                );
                 return;
             }
-            app.refreshData(); // answers land for the next open and for the fire-time checks
+            app.refreshData(loadout); // answers land for the next open and for the fire-time checks
             const scale = settings().size / 100;
             const size = wheelSize(loadout.length, scale);
             const center = clampCenter(wheel.mouse.x, wheel.mouse.y, size / 2, innerWidth, innerHeight);
@@ -112,51 +116,98 @@ export const RadialMenu = () => {
             }
         };
 
+        const swallow = (e) => {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        };
+
+        /** The settings window is waiting for a new trigger: hand it this one (null = cancelled). */
+        const handOver = (e, trigger) => {
+            const takeTrigger = capture.get();
+            swallow(e);
+            capture.set(null);
+            takeTrigger(trigger);
+        };
+
         const onKeyDown = (e) => {
-            // The settings window is waiting for a new hotkey: hand it the key.
-            const takeHotkey = capture.get();
-            if (takeHotkey) {
+            if (capture.get()) {
                 if (MODIFIER_KEYS.includes(e.key)) return;
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                capture.set(null);
-                takeHotkey(
-                    e.key === 'Escape'
-                        ? null
-                        : { code: e.code, key: e.key, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey }
-                );
+                const mods = { ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey };
+                handOver(e, e.key === 'Escape' ? null : { kind: 'key', code: e.code, key: e.key, ...mods });
                 return;
             }
             if (wheel.open && e.key === 'Escape') {
-                e.preventDefault();
-                e.stopImmediatePropagation();
+                swallow(e);
                 closeWheel(false);
                 return;
             }
-            if (!matchesHotkey(e, settings().hotkey) || isTypingTarget(e)) return;
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            if (e.repeat || wheel.held) return;
-            wheel.held = true;
-            openWheel();
+            if (wheel.held && wheel.held.kind === 'key' && e.code === wheel.held.code) {
+                swallow(e); // auto-repeat of the key being held
+                return;
+            }
+            if (wheel.held || wheel.open || isTypingTarget(e)) return;
+            const def = store.wheelFor(e);
+            if (!def || def.trigger.kind !== 'key') return;
+            swallow(e);
+            if (e.repeat) return;
+            wheel.held = def.trigger;
+            openWheel(def);
         };
 
         const onKeyUp = (e) => {
-            if (e.code !== settings().hotkey.code || !wheel.held) return;
-            wheel.held = false;
-            e.preventDefault();
-            e.stopImmediatePropagation();
+            if (!wheel.held || wheel.held.kind !== 'key' || e.code !== wheel.held.code) return;
+            wheel.held = null;
+            swallow(e);
             closeWheel(true);
         };
 
+        // Registered before the open wheel's mouse blocker, so these see the trigger button first.
+        const onMouseDown = (e) => {
+            if (capture.get()) {
+                if (!MOUSE_BUTTONS[e.button]) return; // left click: let the settings window have it
+                wheel.swallowUp = e.button;
+                handOver(e, { kind: 'mouse', button: e.button, ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey });
+                return;
+            }
+            if (!MOUSE_BUTTONS[e.button] || wheel.held || wheel.open || isTypingTarget(e)) return;
+            const def = store.wheelFor(e);
+            if (!def || def.trigger.kind !== 'mouse') return;
+            swallow(e); // also stops middle-click autoscroll
+            wheel.held = def.trigger;
+            openWheel(def);
+        };
+
+        const onMouseUp = (e) => {
+            if (wheel.swallowUp === e.button) {
+                wheel.swallowUp = null; // the release of a button just captured as a trigger
+                swallow(e);
+                return;
+            }
+            if (!wheel.held || wheel.held.kind !== 'mouse' || e.button !== wheel.held.button) return;
+            wheel.held = null;
+            swallow(e); // also stops back / forward from leaving the page
+            closeWheel(true);
+        };
+
+        /** Middle / back / forward clicks that belong to a wheel never reach the page. */
+        const onAuxClick = (e) => {
+            const isTrigger = store.wheels.some(
+                (def) => def.trigger && def.trigger.kind === 'mouse' && def.trigger.button === e.button
+            );
+            if (isTrigger) swallow(e);
+        };
+
         const cancelAll = () => {
-            wheel.held = false;
+            wheel.held = null;
             closeWheel(false);
         };
         const onVisibilityChange = () => document.hidden && cancelAll();
 
         window.addEventListener('keydown', onKeyDown, true);
         window.addEventListener('keyup', onKeyUp, true);
+        window.addEventListener('mousedown', onMouseDown, true);
+        window.addEventListener('mouseup', onMouseUp, true);
+        window.addEventListener('auxclick', onAuxClick, true);
         window.addEventListener('mousemove', onMouseMove, true);
         window.addEventListener('blur', cancelAll);
         document.addEventListener('visibilitychange', onVisibilityChange);
@@ -165,6 +216,9 @@ export const RadialMenu = () => {
         return () => {
             window.removeEventListener('keydown', onKeyDown, true);
             window.removeEventListener('keyup', onKeyUp, true);
+            window.removeEventListener('mousedown', onMouseDown, true);
+            window.removeEventListener('mouseup', onMouseUp, true);
+            window.removeEventListener('auxclick', onAuxClick, true);
             window.removeEventListener('mousemove', onMouseMove, true);
             window.removeEventListener('blur', cancelAll);
             document.removeEventListener('visibilitychange', onVisibilityChange);

@@ -1,28 +1,9 @@
-/* "Settings": hotkey, behaviour, size and the other shared options. */
+/* "Settings": behaviour, size and the other options every wheel shares. */
 
 import { useState } from 'preact/hooks';
-import { useApp, useValue } from '../../hooks.js';
-import { describeHotkey } from '../../settings.js';
+import { useApp } from '../../hooks.js';
 import { TextInput } from './TextInput.jsx';
 import { Note, Row, Section } from './parts.jsx';
-
-/** Click, then press the new hotkey (RadialMenu hands it over through app.capture). */
-const HotkeyButton = () => {
-    const { store, capture } = useApp();
-    const capturing = useValue(capture);
-    return (
-        <button
-            class="flex-1"
-            onClick={() =>
-                capture.set((hotkey) => {
-                    if (hotkey) store.patchSettings({ hotkey });
-                })
-            }
-        >
-            {capturing ? 'Press a key… (Esc cancels)' : describeHotkey(store.settings.hotkey)}
-        </button>
-    );
-};
 
 const SliderRow = ({ label, setting, min, max, step, format }) => {
     const { store } = useApp();
@@ -73,16 +54,13 @@ export const Options = () => {
     const settings = store.settings;
     return (
         <Section title="Settings">
-            <Row label="Hotkey (hold)">
-                <HotkeyButton />
-            </Row>
             <Row label="Use when">
                 <select
                     class="flex-1"
                     value={settings.mode}
                     onChange={(event) => store.patchSettings({ mode: event.currentTarget.value })}
                 >
-                    <option value="release">Release the key</option>
+                    <option value="release">Release the key or button</option>
                     <option value="drift">Drift far enough</option>
                 </select>
             </Row>
@@ -124,8 +102,8 @@ export const Options = () => {
             </Row>
             <button onClick={() => store.resetSettings()}>Reset settings</button>
             <Note class="mt-1.5">
-                Each character has its own wheel. Settings are shared. The chosen hotbar slot is overwritten every time
-                the wheel fires something.
+                Each character has its own wheels. These settings are shared by all of them. The chosen hotbar slot is
+                overwritten every time a wheel fires something.
             </Note>
         </Section>
     );

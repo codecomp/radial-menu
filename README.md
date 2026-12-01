@@ -1,4 +1,4 @@
-# Radial Menu 0.3.0
+# Radial Menu 0.4.0
 
 Hold a key, a wheel of your chosen skills and items appears at the mouse, drift towards one, release the key to use it.
 
@@ -53,9 +53,11 @@ npm run dev       # rebuild on change, unminified with inline source maps
 
 ## Use
 
-- Type `@radial` or click the Radial Menu button to open settings. Default hotkey is `` ` `` (hold).
-- Add skills and items by clicking or dragging them onto the wheel. Skills can also be added by ID, items by ID or search.
-- Each character has its own wheel; settings are shared.
+- Type `@radial` or click the Radial Menu button to open settings. The first wheel opens on `` ` `` (hold).
+- Add more wheels with **+** above the wheel preview (up to 8). Give each a name and its own key or mouse button to hold:
+  any key with Ctrl / Alt / Shift, or the middle, back or forward mouse button. Two wheels can't share one.
+- Add skills and items by clicking or dragging them onto the selected wheel. Skills can also be added by ID, items by ID or search.
+- Each character has its own wheels (names, keys and contents); the other settings are shared.
 - Items: if they do nothing, flip "Items use" between "Inventory index" and "Item ID" in the settings.
 
 ## Skill names and icons
