@@ -1,0 +1,20 @@
+{
+    "name": "radial-menu",
+    "version": "0.3.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "vite build --watch --mode development",
+        "build": "vite build",
+        "build:skills": "node tools/build-skills.cjs"
+    },
+    "dependencies": {
+        "preact": "^11.2.0"
+    },
+    "devDependencies": {
+        "@preact/preset-vite": "^2.10.6",
+        "@tailwindcss/vite": "^4.3.5",
+        "tailwindcss": "^4.3.5",
+        "vite": "^8.4.0"
+    }
+}

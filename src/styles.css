@@ -1,0 +1,18 @@
+/*
+ * Tailwind for the mod. This file is never loaded into the page: it is imported as a string
+ * (`styles.css?inline`) and put inside our shadow root (see shadow-css.js), so none of it,
+ * Preflight included, can reach the game's DOM, and the game's CSS can't reach ours.
+ */
+
+/* Declared before Tailwind's own layers so it is the lowest priority: Preflight's `:host` rule wins over it. */
+@layer host-reset;
+
+/* source('.') = only scan src/ for class names (not client/, which is build output). */
+@import 'tailwindcss' source('.');
+
+@layer host-reset {
+    /* Stop inherited styles (font, colour, letter-spacing, cursor...) flowing in from the page. */
+    :host {
+        all: initial;
+    }
+}

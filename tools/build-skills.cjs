@@ -1,5 +1,5 @@
 // Generates data-skills.js for each era from rAthena's skill_db.yml.
-// Run from the tools folder:  node build-skills.js     (Node 18+, needs internet on the first run; downloads are cached in ./.cache)
+// Run from the root:  npm run build:skills   (or node tools/build-skills.cjs; Node 18+, needs internet on the first run; downloads are cached in ./.cache)
 //
 // Output, relative to the root (one level up from this script):
 //   pre-renewal/client/data-skills.js

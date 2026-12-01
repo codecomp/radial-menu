@@ -4,7 +4,7 @@ Hold a key, a wheel of your chosen skills and items appears at the mouse, drift 
 
 ## Install
 
-Copy this folder to the mods directory (or Settings > Mods > Install a mod), then **restart the app AND the server**:
+Build first (`npm install`, then `npm run build`), then copy this folder to the mods directory (or Settings > Mods > Install a mod), then **restart the app AND the server**:
 the server restart loads `npc/radial-menu.txt`, which is how the client learns your skills and item counts.
 Check the server log for `radial-menu: loaded`.
 
@@ -12,7 +12,8 @@ Check the server log for `radial-menu: loaded`.
 radial-menu/
   mod.json
   npc/radial-menu.txt   answers the client: your skills, item counts, inventory indexes
-  client/
+  client/               built by `npm run build` from src/ (don't edit; this is what the game serves)
+  src/                  client source, compiled by Vite (Preact + Tailwind available)
     index.js            entry point; loads ui.js (dynamic import, so a bad import shows an error)
     ui.js               parent: overlay host, launcher button, shared helpers, game events
     ui-radial.js        the overlay: hotkey, drift, fire
@@ -24,12 +25,23 @@ radial-menu/
     skill-info.js       skill name / icon aegisName lookups, backed by skill-data.js
     geometry.js         pure wheel maths
     dom.js              small DOM helpers
+    styles.css          Tailwind entry; import with `?inline` and inject into the shadow root
   renewal/
     skill-data.js       (generated): export const SKILLS = { 5: { name: 'Bash', aegisName: 'sm_bash' }, ... }
   pre-renewal/
     skill-data.js       (generated): export const SKILLS = { 5: { name: 'Bash', aegisName: 'sm_bash' }, ... }
-  tools/                node tools/build-skills.js; generates skill data, ignored by the game
+  tools/                npm run build:skills; generates skill data, ignored by the game
 ```
+
+## Develop
+
+```
+npm install
+npm run build     # src/ -> client/ (minified)
+npm run dev       # rebuild on change, unminified with inline source maps
+```
+
+`skill-data.js` is deliberately left out of the bundle: the game serves it from `renewal/client/` or `pre-renewal/client/`.
 
 ## Use
 
