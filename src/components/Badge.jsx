@@ -1,6 +1,7 @@
 /*
- * A round badge for a skill, item or macro: its icon when one loads, its initials
- * on a stable colour until then (or when there is no icon).
+ * A badge for a skill, item or macro: its icon when one loads, its initials on a
+ * stable colour until then (or when there is no icon). Item icons sit in a coloured
+ * circle; skill icons are shown square, as they are.
  */
 
 import { useEffect, useState } from 'preact/hooks';
@@ -51,14 +52,17 @@ const useIconUrl = (icon) => {
  */
 export const Badge = ({ type, id, name, icon, class: className, style }) => {
     const url = useIconUrl(icon);
+    // A skill's icon is drawn as is: no coloured circle behind it, and no rounding to clip its corners.
+    const bare = Boolean(url) && icon.type === 'skill';
     return (
         <div
             class={cx(
-                'grid flex-none place-items-center rounded-full bg-cover bg-center font-bold text-white',
+                'grid flex-none place-items-center bg-center bg-no-repeat font-bold text-white',
+                bare ? 'border-transparent! bg-contain' : 'rounded-full bg-cover',
                 className
             )}
             style={{
-                backgroundColor: badgeColor(type, id || 0),
+                backgroundColor: bare ? '' : badgeColor(type, id || 0),
                 backgroundImage: url ? `url("${url}")` : '',
                 ...style,
             }}
