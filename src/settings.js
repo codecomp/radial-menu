@@ -58,7 +58,11 @@ export const sanitizeSettings = (raw) => {
     };
 };
 
-/** A slot is { type: 'skill'|'item'|'macro', id, name?, level? }. A macro slot's id points into the macro library. */
+/**
+ * A slot is { type: 'skill'|'item'|'macro', id, name?, level?, castLevel? }. A macro slot's id points into the
+ * macro library. A skill's `level` is the level it had when added (for display only); `castLevel` is the level
+ * the player chose to use it at, left out to use the learned level.
+ */
 export const sanitizeSlots = (raw) => {
     if (!Array.isArray(raw)) return [];
     const seen = new Set();
@@ -74,6 +78,7 @@ export const sanitizeSlots = (raw) => {
             id,
             name: typeof s.name === 'string' ? s.name.slice(0, 40) : undefined,
             level: s.type === 'skill' && Number.isInteger(s.level) && s.level > 0 ? s.level : undefined,
+            castLevel: s.type === 'skill' && Number.isInteger(s.castLevel) && s.castLevel > 0 ? s.castLevel : undefined,
         });
         if (out.length >= MAX_SLOTS) break;
     }
@@ -409,6 +414,14 @@ export const createStore = (api, charKey = () => null) => {
             const { type, id, name, level } = entry;
             store.setLoadout(insertAt(current, index ?? current.length, { type, id, name, level }));
             return null;
+        },
+        /** Use the skill at `index` at this level, or at the learned level when `level` is null. */
+        setSlotCastLevel(index, level) {
+            const slot = store.loadout[index];
+            if (!slot || slot.type !== 'skill') return;
+            const next = store.loadout.slice();
+            next[index] = { ...slot, castLevel: level ?? undefined };
+            store.setLoadout(next);
         },
         removeFromLoadout(index) {
             store.setLoadout(store.loadout.filter((_, i) => i !== index));

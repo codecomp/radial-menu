@@ -1,4 +1,4 @@
-# Radial Menu 0.5.0
+# Radial Menu 0.6.0
 
 Hold a key, a wheel of your chosen skills and items appears at the mouse, drift towards one, release the key to use it.
 
@@ -35,9 +35,9 @@ radial-menu/
                         imported with `?inline` and injected into each shadow root
     cx.js               joins class names
   renewal/
-    skill-data.js       (generated): export const SKILLS = { 5: { name: 'Bash', aegisName: 'sm_bash' }, ... }
+    skill-data.js       (generated): export const SKILLS = { 5: { name: 'Bash', aegisName: 'sm_bash', lower: true }, ... }
   pre-renewal/
-    skill-data.js       (generated): export const SKILLS = { 5: { name: 'Bash', aegisName: 'sm_bash' }, ... }
+    skill-data.js       (generated): export const SKILLS = { 5: { name: 'Bash', aegisName: 'sm_bash', lower: true }, ... }
   tools/                npm run build:skills; generates skill data, ignored by the game
 ```
 
@@ -57,14 +57,19 @@ npm run dev       # rebuild on change, unminified with inline source maps
 - Add more wheels with **+** above the wheel preview (up to 8). Give each a name and its own key or mouse button to hold:
   any key with Ctrl / Alt / Shift, or the middle, back or forward mouse button. Two wheels can't share one.
 - Add skills and items by clicking or dragging them onto the selected wheel. Skills can also be added by ID, items by ID or search.
+- Skills that the game lets you use below their learned level (Bash, Heal, Fire Bolt...) get a level box in the "On this wheel" list:
+  "Max" follows your learned level, or pick a lower one. Other skills always use the learned level.
+  The game can't put a skill on the hotbar below its learned level, so the wheel presses the skill and then turns the
+  mouse wheel for you while the target cursor is up, as you would by hand. That's why self skills (Teleport, Endure...)
+  can't be lowered: they're used without a target cursor.
 - Each character has its own wheels (names, keys and contents); the other settings are shared.
 - Items: if they do nothing, flip "Items use" between "Inventory index" and "Item ID" in the settings.
 
 ## Skill names and icons
 
 The server only knows skill ids and levels, so names and icons come from `client/skill-data.js`. Its `SKILLS` table is keyed by
-skill id; each entry needs `name` and `aegisName` (the skill's internal name, e.g. `KN_PIERCE`; lower-cased it is the icon's
-file name). The icon is loaded with `api.screens.image('item/<aegisName>.bmp')`. Only usable skills belong in the table: the
+skill id; each entry needs `name`, `aegisName` (the skill's internal name, e.g. `KN_PIERCE`; lower-cased it is the icon's
+file name) and `lower` (whether it can be used below the learned level). The icon is loaded with `api.screens.image('item/<aegisName>.bmp')`. Only usable skills belong in the table: the
 skill picker lists learned skills that are in it, so leaving passives out hides them. A skill that is missing from the table
 can still be on a wheel (it shows as `Skill #id`), it just can't be added from the picker.
 

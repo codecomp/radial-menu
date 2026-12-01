@@ -256,18 +256,61 @@ export const createBridge = (api) => {
         }
     };
 
+    /** The game's 3D view, where it listens for the mouse wheel. Its renderer names it ro-scene; otherwise the biggest canvas. */
+    const gameCanvas = () => {
+        const named = document.querySelector('canvas.ro-scene');
+        if (named) return named;
+        let biggest = null;
+        for (const canvas of document.querySelectorAll('canvas')) {
+            if (!biggest || canvas.clientWidth * canvas.clientHeight > biggest.clientWidth * biggest.clientHeight)
+                biggest = canvas;
+        }
+        return biggest;
+    };
+
+    /**
+     * The game has no way to put a skill on the hotbar below its learned level, but while its
+     * target cursor is up (just after a targeted skill's hotbar slot is pressed) each mouse-wheel
+     * notch over the game view moves the level by one, kept between 1 and the learned level, for
+     * skills that allow it. That is the player's own control, so do the same: notch up to the
+     * learned level first (the cursor may start lower), then down to the one wanted.
+     * Returns a note for the use log.
+     */
+    const stepTargetingLevel = (learned, level) => {
+        const canvas = gameCanvas();
+        if (!canvas) return ', no game canvas to set the level on';
+        const rect = canvas.getBoundingClientRect();
+        const notch = (deltaY) =>
+            canvas.dispatchEvent(
+                new WheelEvent('wheel', {
+                    deltaY,
+                    deltaMode: 0,
+                    clientX: rect.left + rect.width / 2,
+                    clientY: rect.top + rect.height / 2,
+                    bubbles: true,
+                    cancelable: true,
+                })
+            );
+        for (let i = 0; i < learned; i++) notch(-100);
+        for (let i = level; i < learned; i++) notch(100);
+        return `, wheel set the level to ${level} of ${learned}`;
+    };
+
     /**
      * Borrow one hotbar slot: put the thing in it, then press it.
      * `candidateIds` is a list of things to try assigning (skills: [skillId]; items:
      * inventory index and/or item id). The next one is tried only if assign is refused.
+     * `lower` ({ level, learned }, targeted skills only) uses the skill below its learned level:
+     * see stepTargetingLevel.
      */
-    bridge.useViaHotbar = async (kind, candidateIds, { slot, settleMs }) => {
+    bridge.useViaHotbar = async (kind, candidateIds, { slot, settleMs, lower }) => {
         const actions = api.actions;
         if (!actions || typeof actions.perform !== 'function') {
             return { ok: false, why: 'api.actions.perform is missing' };
         }
         const attempts = [];
-        const recordUse = (result) => logUse({ kind, candidateIds, attempts, ...result });
+        const recordUse = (result) =>
+            logUse({ kind, candidateIds, level: lower ? lower.level : undefined, attempts, ...result });
         for (const id of candidateIds) {
             try {
                 const assigned = await actions.perform('shortcut:assign', { slot, kind, id });
@@ -278,7 +321,8 @@ export const createBridge = (api) => {
                 await delay(settleMs);
                 const pressed = await actions.perform('shortcut', { index: slot });
                 if (pressed === false) return recordUse({ ok: false, why: `shortcut ${slot} was not dispatched` });
-                return recordUse({ ok: true, via: `hotbar slot ${slot} with ${kind} ${id}` });
+                const stepped = lower ? stepTargetingLevel(lower.learned, lower.level) : '';
+                return recordUse({ ok: true, via: `hotbar slot ${slot} with ${kind} ${id}${stepped}` });
             } catch (error) {
                 attempts.push(`assign ${kind} ${id} threw: ${(error && error.message) || error}`);
             }

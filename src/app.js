@@ -8,6 +8,7 @@
 import { createBridge, REQUEST_CMD } from './bridge.js';
 import { createStore, describeTrigger, MOD_NAME, VERSION } from './settings.js';
 import { createValue } from './hooks.js';
+import { canUseLowerLevel } from './skill-info.js';
 
 export const createApp = (api) => {
     const bridge = createBridge(api);
@@ -66,6 +67,18 @@ export const createApp = (api) => {
 
     const findMacro = (id) => store.macros.find((entry) => entry.id === id);
 
+    /**
+     * The level a skill slot asks for below the learned one, or null for "the learned level".
+     * Only for skills that can be used at a lower level; a choice at or above the learned level
+     * (the character re-learned it lower, or the server hasn't said) also means the learned one.
+     */
+    const lowerCastLevel = (slot) => {
+        if (slot.type !== 'skill' || !slot.castLevel || !canUseLowerLevel(slot.id)) return null;
+        const learned = skillById().get(slot.id);
+        if (learned && slot.castLevel >= learned.level) return null;
+        return slot.castLevel;
+    };
+
     /** Name / sub-label / whether it is usable right now, for a slot. */
     const describeSlot = (slot) => {
         if (slot.type === 'macro') {
@@ -86,9 +99,16 @@ export const createApp = (api) => {
             };
         }
         const learned = skillById().get(slot.id);
+        const chosen = lowerCastLevel(slot);
         return {
             name: (learned && learned.name) || bridge.skillName(slot.id) || realStoredName(slot) || `Skill #${slot.id}`,
-            sub: learned ? `Lv ${learned.level}` : slot.level ? `Lv ${slot.level}` : '',
+            sub: chosen
+                ? `Lv ${chosen}${learned ? `/${learned.level}` : ''}`
+                : learned
+                  ? `Lv ${learned.level}`
+                  : slot.level
+                    ? `Lv ${slot.level}`
+                    : '',
             known: bridge.skills ? !!learned : true,
         };
     };
@@ -228,6 +248,7 @@ export const createApp = (api) => {
         suspendInput,
         typing,
         skillById,
+        lowerCastLevel,
         describeSlot,
         slotIcon,
         iconUrlFor,
