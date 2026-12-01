@@ -6,7 +6,8 @@
     "scripts": {
         "dev": "vite build --watch --mode development",
         "build": "vite build",
-        "build:skills": "node tools/build-skills.cjs"
+        "build:skills": "node tools/build-skills.cjs",
+        "package": "npm run build && node tools/package.cjs"
     },
     "dependencies": {
         "preact": "^11.2.0"
