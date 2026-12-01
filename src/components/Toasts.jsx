@@ -14,7 +14,7 @@ export const Toasts = () => {
                     key={entry.id}
                     class={cx(
                         'max-w-[80vw] rounded-md border px-3.5 py-1.5 text-[13px]',
-                        entry.isError ? 'border-error-rim bg-error text-white' : 'border-rim/30 bg-hub/95 text-bright'
+                        entry.isError ? 'border-error-rim bg-error text-error-ink' : 'border-rim/30 bg-hub/95 text-bright'
                     )}
                 >
                     {entry.message}

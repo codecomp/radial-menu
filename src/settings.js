@@ -29,6 +29,7 @@ export const DEFAULTS = {
     driftDistance: 90, // px, drift mode only
     timeoutMs: 0, // 0 = never auto-hide
     showLabels: true,
+    theme: 'dark', // 'dark' | 'light': the look of the wheel and our windows
     scratchSlot: 35, // hotbar slot (0..35) the wheel borrows to fire things
     settleMs: 60, // wait between assigning that slot and pressing it
     launcher: { right: 145, top: 118 },
@@ -49,6 +50,7 @@ export const sanitizeSettings = (raw) => {
         driftDistance: clamp(r.driftDistance, 40, 250, DEFAULTS.driftDistance),
         timeoutMs: clamp(r.timeoutMs, 0, 10000, 0),
         showLabels: r.showLabels !== false,
+        theme: r.theme === 'light' ? 'light' : 'dark',
         scratchSlot: Math.round(clamp(r.scratchSlot, 0, 35, DEFAULTS.scratchSlot)),
         settleMs: Math.round(clamp(r.settleMs, 0, 1000, DEFAULTS.settleMs)),
         launcher: {

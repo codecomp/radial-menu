@@ -22,6 +22,7 @@ import { Settings } from './components/Settings.jsx';
 import { SettingsButton, launcherCss } from './components/SettingsButton.jsx';
 import { RadialMenu } from './components/RadialMenu.jsx';
 import { Toasts } from './components/Toasts.jsx';
+import { Themed } from './components/Themed.jsx';
 
 const HOST_ID = 'radial-menu-host';
 const BUTTON_HOST_ID = 'radial-menu-button';
@@ -95,11 +96,11 @@ export default (params, api) => {
 
             render(
                 <AppContext.Provider value={app}>
-                    <>
+                    <Themed>
                         <Settings />
                         <RadialMenu />
                         <Toasts />
-                    </>
+                    </Themed>
                 </AppContext.Provider>,
                 mount
             );

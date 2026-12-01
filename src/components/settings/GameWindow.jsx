@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp, usePointerGuard } from '../../hooks.js';
 import { shadowCss } from '../../shadow-css.js';
 import { cx } from '../../cx.js';
+import { Themed } from '../Themed.jsx';
 
 /** Find the element a client window hands us to put content in. */
 const resolveBody = (w) => {
@@ -150,7 +151,8 @@ export const GameWindow = ({ id, title, width, height, request, onClose, onReady
     }, [request, gameWindow]);
 
     if (gameWindow === undefined) return null;
-    if (gameWindow) return createPortal(children, gameWindow.mount);
+    // A portal leaves the overlay's <Themed>'s DOM, so the window's contents get one of their own.
+    if (gameWindow) return createPortal(<Themed>{children}</Themed>, gameWindow.mount);
     return (
         <FallbackWindow title={title} width={width} open={request.open} onClose={onClose}>
             {children}

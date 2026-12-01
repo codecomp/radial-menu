@@ -125,7 +125,7 @@ export const Wheel = ({
                             icon={slotIcon(slot)}
                             class={cx(
                                 'border transition-transform duration-75',
-                                on ? 'scale-110 border-white' : 'border-white/30'
+                                on ? 'scale-110 border-badge-rim' : 'border-badge-rim/30'
                             )}
                             style={{ width: `${badgeSize}px`, height: `${badgeSize}px`, fontSize: `${13 * scale}px` }}
                         />

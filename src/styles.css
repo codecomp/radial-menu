@@ -55,8 +55,10 @@
     --color-accent: #f0c24f; /* the highlighted slot, the drag label */
     --color-accent-ink: #2a1f00;
     --color-accent-rim: #fff6d8;
+    --color-badge-rim: #ffffff; /* ring round the wheel's badges, used with opacity */
     --color-error: #5a1f24;
     --color-error-rim: #c96a72;
+    --color-error-ink: #ffffff;
 
     --animate-pop: pop 0.09s ease-out;
     @keyframes pop {
@@ -68,6 +70,46 @@
             transform: scale(1);
             opacity: 1;
         }
+    }
+}
+
+/*
+ * Light / dark. The @theme colours above are the dark look. <Themed> (components/Themed.jsx)
+ * wraps everything we draw in an element with data-theme, and the light look swaps the same
+ * tokens there, so every `bg-panel`, `fill-wheel`... follows it with no per-component classes.
+ */
+@layer theme {
+    [data-theme] {
+        color-scheme: dark; /* native bits: scrollbars, checkboxes, dropdown lists */
+    }
+    [data-theme='light'] {
+        color-scheme: light;
+
+        --color-panel: #f3f5fa;
+        --color-titlebar: #dce4f3;
+        --color-field: #ffffff;
+        --color-hover: #e7edf8;
+        --color-selected: #cad8f3;
+        --color-edge: #a3b1cf;
+        --color-line: #c9d2e6;
+        --color-code: #e9eef7;
+
+        --color-ink: #1f2a3d;
+        --color-bright: #0e1526;
+        --color-label: #34497a;
+        --color-muted: #5c6c90;
+        --color-bad: #b3261e;
+
+        --color-hub: #f8faff;
+        --color-wheel: #e4eaf6;
+        --color-rim: #2f416b;
+        --color-accent: #f0c24f;
+        --color-accent-ink: #2a1f00;
+        --color-accent-rim: #9a740c;
+        --color-badge-rim: #2f416b;
+        --color-error: #fde3e5;
+        --color-error-rim: #c96a72;
+        --color-error-ink: #5a1f24;
     }
 }
 

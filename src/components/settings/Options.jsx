@@ -64,6 +64,16 @@ export const Options = () => {
                     <option value="drift">Drift far enough</option>
                 </select>
             </Row>
+            <Row label="Theme">
+                <select
+                    class="flex-1"
+                    value={settings.theme}
+                    onChange={(event) => store.patchSettings({ theme: event.currentTarget.value })}
+                >
+                    <option value="dark">Dark</option>
+                    <option value="light">Light</option>
+                </select>
+            </Row>
             <SliderRow label="Size" setting="size" min={60} max={150} step={5} format={(v) => `${v}%`} />
             <SliderRow label="Dead zone" setting="deadZone" min={10} max={80} step={2} format={(v) => `${v}px`} />
             <SliderRow
