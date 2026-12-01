@@ -135,17 +135,25 @@ export const createApp = (api) => {
         else openSettings();
     };
 
+    /** { open } for the options window (shared settings and diagnostics), opened from the settings window. */
+    const optionsOpen = createValue({ open: false });
+    /** Set by <Settings /> once the options window exists: { kind, isOpen() }. */
+    let optionsWindow = null;
+    const openOptions = () => inGame.get() && optionsOpen.set({ open: true });
+    const closeOptions = () => optionsOpen.get().open && optionsOpen.set({ open: false });
+
     /** While the settings window waits for a new hotkey: a callback that takes the pressed key (null = cancelled). */
     const capture = createValue(null);
 
-    // Leaving the game (logout, character select, disconnect): close the settings window
-    // and drop anything it was in the middle of.
+    // Leaving the game (logout, character select, disconnect): close both windows
+    // and drop anything they were in the middle of.
     onDispose(
         inGame.subscribe((now) => {
             if (now) return;
             capture.set(null);
             typing.release();
             closeSettings();
+            closeOptions();
         })
     );
 
@@ -156,7 +164,7 @@ export const createApp = (api) => {
         store.ensureWheels();
         return [
             `Radial Menu ${VERSION}`,
-            `window: ${settingsWindow ? settingsWindow.kind : 'not built'}   storage: ${store.backend}`,
+            `window: ${settingsWindow ? settingsWindow.kind : 'not built'}   options window: ${optionsWindow ? optionsWindow.kind : 'not built'}   storage: ${store.backend}`,
             `settings: ${JSON.stringify(store.settings)}`,
             `wheels (${store.wheelsKey}):`,
             ...store.wheels.map(
@@ -231,6 +239,12 @@ export const createApp = (api) => {
         toggleSettings,
         setSettingsWindow: (win) => {
             settingsWindow = win;
+        },
+        optionsOpen,
+        openOptions,
+        closeOptions,
+        setOptionsWindow: (win) => {
+            optionsWindow = win;
         },
         capture,
         ghost,

@@ -14,7 +14,7 @@ const fireMacro = (app, slot) => {
     const result = bridge.runCommand(macro.command);
     bridge.lastUse = { type: 'macro', id: slot.id, ...result, at: new Date().toISOString() };
     toast(
-        result.ok ? `Sent ${macro.command}` : `Couldn't send ${macro.command}. See radial menu > Diagnostics.`,
+        result.ok ? `Sent ${macro.command}` : `Couldn't send ${macro.command}. See radial menu > Options… > Diagnostics.`,
         !result.ok,
         result.ok ? 1200 : 3500
     );
@@ -39,14 +39,14 @@ export const fireSlot = async (app, slot) => {
         }
         if (!stock)
             return toast(
-                `Can't ask the server where ${description.name} is. See radial menu > Diagnostics.`,
+                `Can't ask the server where ${description.name} is. See radial menu > Options… > Diagnostics.`,
                 true,
                 3500
             );
         if (stock.count <= 0) return toast(`No ${description.name} left`, true);
         if (stock.idx == null)
             return toast(
-                `Couldn't find ${description.name} in your inventory. See radial menu > Diagnostics.`,
+                `Couldn't find ${description.name} in your inventory. See radial menu > Options… > Diagnostics.`,
                 true,
                 3500
             );
@@ -54,5 +54,5 @@ export const fireSlot = async (app, slot) => {
         setTimeout(() => bridge.refreshItems([slot.id]), 800);
     }
     bridge.lastUse = { type: slot.type, id: slot.id, ...result, at: new Date().toISOString() };
-    if (!result.ok) toast(`Couldn't use ${description.name}. See radial menu > Diagnostics.`, true, 3500);
+    if (!result.ok) toast(`Couldn't use ${description.name}. See radial menu > Options… > Diagnostics.`, true, 3500);
 };

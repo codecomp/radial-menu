@@ -1,4 +1,4 @@
-/* "Settings": behaviour, size and the other options every wheel shares. */
+/* "Settings" in the options window: behaviour, size and the other options every wheel shares. */
 
 import { useState } from 'preact/hooks';
 import { useApp } from '../../hooks.js';

@@ -1,4 +1,4 @@
-# Radial Menu 0.4.0
+# Radial Menu 0.5.0
 
 Hold a key, a wheel of your chosen skills and items appears at the mouse, drift towards one, release the key to use it.
 
@@ -25,7 +25,7 @@ radial-menu/
       Toasts.jsx          short messages at the bottom of the screen
       Wheel.jsx           wheel renderer (used by the overlay and the settings preview)
       Badge.jsx           skill / item / macro icon with initials fallback
-      settings/           window frame, picker tabs, wheel preview, slot list, options, diagnostics
+      settings/           window frame, wheel list, picker tabs, wheel preview, slot list; the options window (options, diagnostics)
         macros/           the Macros tab: library of named commands with an icon
     bridge.js           everything that talks to the game through `api`
     settings.js         defaults, sanitising, hotkey helpers, settings + per-character loadout store
@@ -84,5 +84,5 @@ changes it everywhere, and deleting one removes it from the current character's 
 
 ## Diagnostics
 
-Settings window > Diagnostics > Run check shows what the server script answered, which API pieces exist, and the last
+Settings window > Options… > Run check (in the Diagnostics section) shows what the server script answered, which API pieces exist, and the last
 use. Copy report sends all of it.

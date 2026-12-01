@@ -11,7 +11,7 @@ export const SlotList = () => {
     const loadout = store.loadout;
     if (!loadout.length) return null;
     return (
-        <div class={cx('mt-2 max-h-37.5', LIST_BOX)}>
+        <div class={cx('max-h-90', LIST_BOX)}>
             {loadout.map((slot, index) => {
                 const { name } = describeSlot(slot);
                 return (

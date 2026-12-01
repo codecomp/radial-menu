@@ -1,15 +1,14 @@
 /*
- * "Wheels (this character)": a tab per wheel and "+" to add one; the selected
- * wheel's name, key or button, and Delete; then its preview, slot count, Clear,
- * and slot list.
+ * The selected wheel (picked in WheelList): WheelEditor has its preview, slot
+ * count, Clear and Delete; WheelSlots has its name and key or button, then lists
+ * its slots.
  */
 
 import { useState } from 'preact/hooks';
 import { useApp, useValue } from '../../hooks.js';
-import { describeTrigger, MAX_SLOTS, MAX_WHEEL_NAME_LENGTH, MAX_WHEELS } from '../../settings.js';
+import { describeTrigger, MAX_SLOTS, MAX_WHEEL_NAME_LENGTH } from '../../settings.js';
 import { WheelPreview } from './WheelPreview.jsx';
 import { SlotList } from './SlotList.jsx';
-import { Tabs } from './Tabs.jsx';
 import { TextInput } from './TextInput.jsx';
 import { Note, Row, Section } from './parts.jsx';
 
@@ -74,32 +73,12 @@ const DeleteButton = ({ wheel, only }) => {
 };
 
 export const WheelEditor = () => {
-    const { store, toast } = useApp();
+    const { store } = useApp();
     const wheels = store.wheels;
     const wheel = store.editingWheel;
-    if (!wheel) return <Section title="Wheels (this character)" />;
+    if (!wheel) return <Section title="Wheel" />;
     return (
-        <Section title="Wheels (this character)">
-            <Tabs
-                class="mb-1 flex-wrap"
-                tabs={wheels.map((entry) => ({ id: entry.id, label: entry.name }))}
-                value={wheel.id}
-                onChange={store.selectWheel}
-            >
-                <button
-                    title="Add a wheel"
-                    disabled={wheels.length >= MAX_WHEELS}
-                    onClick={() => store.addWheel() === 'full' && toast(`${MAX_WHEELS} wheels at most`, true)}
-                >
-                    +
-                </button>
-            </Tabs>
-            <Row label="Name">
-                <NameInput key={wheel.id} wheel={wheel} />
-            </Row>
-            <Row label="Hold to open">
-                <TriggerButton wheel={wheel} />
-            </Row>
+        <Section title={wheel.name}>
             <WheelPreview />
             <Row class="justify-between">
                 <span>
@@ -110,10 +89,32 @@ export const WheelEditor = () => {
                     <DeleteButton key={wheel.id} wheel={wheel} only={wheels.length <= 1} />
                 </span>
             </Row>
-            <SlotList />
             <Note class="mt-1.5">
-                Drag a slot to reorder, drag it off the wheel or right-click to remove. Or use ↑ ↓ ✕ above.
+                Click or drag things in from the left to add them. Drag a slot to reorder, drag it off the wheel or
+                right-click to remove. Or use ↑ ↓ ✕ in the list on the right.
             </Note>
         </Section>
+    );
+};
+
+/** The third column: the selected wheel's name and key, then its slots as a list. */
+export const WheelSlots = () => {
+    const { store } = useApp();
+    const wheel = store.editingWheel;
+    if (!wheel) return null;
+    return (
+        <div class="flex min-w-0 flex-col gap-3">
+            <Section title="Settings">
+                <Row label="Name">
+                    <NameInput key={wheel.id} wheel={wheel} />
+                </Row>
+                <Row label="Hold to open">
+                    <TriggerButton wheel={wheel} />
+                </Row>
+            </Section>
+            <Section title="On this wheel">
+                {store.loadout.length ? <SlotList /> : <Note>Nothing on this wheel yet.</Note>}
+            </Section>
+        </div>
     );
 };

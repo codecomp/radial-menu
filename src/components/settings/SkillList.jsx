@@ -14,7 +14,7 @@ export const SkillList = () => {
 
     if (!bridge.skills) {
         const note = bridge.skillsError
-            ? "The server script isn't answering, so there is no skill list. Open Diagnostics > Run check for what to look at."
+            ? "The server script isn't answering, so there is no skill list. Open Options… > Diagnostics > Run check for what to look at."
             : 'Asking the server for your skills…';
         return <PickerPanel search={search} note={note} bad />;
     }

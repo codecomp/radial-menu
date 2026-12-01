@@ -1,14 +1,18 @@
 /*
- * The frame the settings live in. Opens through api.ui.window (the game keeps
- * clicks inside it away from the world) and falls back to a box of our own if
- * that is missing. The window is made the first time settings are opened.
+ * A frame for one of our windows (the settings, the options). Opens through
+ * api.ui.window (the game keeps clicks inside it away from the world) and falls
+ * back to a box of our own if that is missing. The window is made the first time
+ * it is opened.
  *
  * A game window's body is outside our shadow root, so we give it a shadow root of
  * its own with the same CSS, and render into that through a portal.
+ *
+ *   <GameWindow id="radial-menu" title="Radial menu" width={820} height={600}
+ *               request={request} onClose={close} onReady={setWindow}>...</GameWindow>
  */
 
 import { createPortal } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useApp, usePointerGuard } from '../../hooks.js';
 import { shadowCss } from '../../shadow-css.js';
 import { cx } from '../../cx.js';
@@ -24,14 +28,14 @@ const resolveBody = (w) => {
 };
 
 /** A window from api.ui.window wrapped as { kind, mount, show, hide, isOpen, onClose, destroy }, or null. */
-const createGameWindow = (api) => {
+const createGameWindow = (api, { id, title, width, height }) => {
     let w = null;
     try {
         if (api.ui && typeof api.ui.window === 'function') {
-            w = api.ui.window({ id: 'radial-menu', title: 'Radial menu', width: 900, height: 600, resizable: true });
+            w = api.ui.window({ id, title, width, height, resizable: true });
         }
     } catch (e) {
-        console.warn('[radial-menu] api.ui.window failed, using the built-in box', e);
+        console.warn(`[radial-menu] api.ui.window failed for ${id}, using the built-in box`, e);
     }
     const body = resolveBody(w);
     if (!w || !body) return null;
@@ -80,18 +84,19 @@ const createGameWindow = (api) => {
 };
 
 /** Our own box, only used when api.ui.window is missing. */
-const FallbackWindow = ({ open, onClose, children }) => {
+const FallbackWindow = ({ title, width, open, onClose, children }) => {
     const guard = usePointerGuard();
     return (
         <div
             class={cx(
-                'pointer-events-auto fixed top-1/2 left-1/2 max-h-[92vh] w-225 max-w-[96vw] -translate-1/2 flex-col overflow-auto rounded-lg border border-edge bg-panel text-ink',
+                'pointer-events-auto fixed top-1/2 left-1/2 max-h-[92vh] max-w-[96vw] -translate-1/2 flex-col overflow-auto rounded-lg border border-edge bg-panel text-ink',
                 open ? 'flex' : 'hidden'
             )}
+            style={{ width: `${width}px` }}
             {...guard}
         >
             <div class="flex items-center justify-between bg-titlebar px-3 py-2 font-semibold">
-                Radial menu
+                {title}
                 <button
                     class="border-0 bg-transparent p-0 text-lg leading-none hover:bg-transparent"
                     title="Close"
@@ -105,27 +110,34 @@ const FallbackWindow = ({ open, onClose, children }) => {
     );
 };
 
-/** request: app.settingsOpen's value. A new { open: true } shows the window again even if we think it is open. */
-export const SettingsWindow = ({ request, children }) => {
-    const app = useApp();
+/**
+ * request: an { open } value. A new { open: true } shows the window again even if we think it is open.
+ * onClose: the window's own close button was used. onReady: told what the window is ({ kind, isOpen() }),
+ * and null when it goes away.
+ */
+export const GameWindow = ({ id, title, width, height, request, onClose, onReady, children }) => {
+    const { api } = useApp();
     // undefined: not opened yet; null: no game window, use the fallback box.
     const [gameWindow, setGameWindow] = useState(undefined);
+    const latest = useRef({ request, onClose });
+    latest.current = { request, onClose };
 
     useEffect(() => {
-        if (request.open && gameWindow === undefined) setGameWindow(createGameWindow(app.api));
+        if (request.open && gameWindow === undefined)
+            setGameWindow(createGameWindow(api, { id, title, width, height }));
     }, [request]);
 
-    // Tell the app what we are (for toggling and Diagnostics), and listen for the window's own close button.
+    // Say what we are, and listen for the window's own close button.
     useEffect(() => {
         if (gameWindow === undefined) return;
         if (!gameWindow) {
-            app.setSettingsWindow({ kind: 'built-in box', isOpen: () => app.settingsOpen.get().open });
-            return () => app.setSettingsWindow(null);
+            onReady && onReady({ kind: 'built-in box', isOpen: () => latest.current.request.open });
+            return () => onReady && onReady(null);
         }
-        gameWindow.onClose(app.closeSettings);
-        app.setSettingsWindow(gameWindow);
+        gameWindow.onClose(() => latest.current.onClose());
+        onReady && onReady(gameWindow);
         return () => {
-            app.setSettingsWindow(null);
+            onReady && onReady(null);
             gameWindow.hide();
             gameWindow.destroy();
         };
@@ -140,7 +152,7 @@ export const SettingsWindow = ({ request, children }) => {
     if (gameWindow === undefined) return null;
     if (gameWindow) return createPortal(children, gameWindow.mount);
     return (
-        <FallbackWindow open={request.open} onClose={app.closeSettings}>
+        <FallbackWindow title={title} width={width} open={request.open} onClose={onClose}>
             {children}
         </FallbackWindow>
     );
