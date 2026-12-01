@@ -1,7 +1,7 @@
 {
     "name": "radial-menu",
-    "version": "0.7.1",
-    "description": "Hold a key to open a radial menu of your chosen skills and items at the mouse. Drift towards one and release to use it. Choose them, reorder them and change the hotkey from @radial or the Radial Menu button.",
+    "version": "0.7.2",
+    "description": "Allows players to create up to 8 radial wheels per character, each holding skills, items and macros, and each opened by holding its own key or mouse button. A wheel opens at the mouse; move towards a slot and let go of the key to use it. Skills and items can be added by clicking, dragging, ID or search, items show how many you have, and skills that allow it can be set below your learned level. Macros are named @ or # commands with an icon, shared across characters. Includes light and dark themes and a diagnostics check. Open the settings with @radial or the Radial Menu button.",
     "requires": { "era": "any" },
     "renewalFolder": "renewal",
     "prerenewalFolder": "pre-renewal"
