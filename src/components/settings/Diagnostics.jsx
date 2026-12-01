@@ -1,0 +1,38 @@
+/* Diagnostics: what the server script answered, which API pieces exist, the last use. */
+
+import { useState } from 'preact/hooks';
+import { useApp } from '../../hooks.js';
+
+export const Diagnostics = () => {
+    const { report, toast } = useApp();
+    const [text, setText] = useState('');
+
+    const run = async () => {
+        setText('Running…');
+        setText(await report());
+    };
+
+    const copy = async () => {
+        const next = await report();
+        setText(next);
+        try {
+            await navigator.clipboard.writeText(next);
+            toast('Report copied');
+        } catch {
+            toast('Select the text and copy it by hand', true);
+        }
+    };
+
+    return (
+        <details class="border-t border-line px-3 pt-2 pb-3">
+            <summary class="cursor-pointer text-label">Diagnostics</summary>
+            <pre class="my-2 max-h-50 overflow-auto rounded bg-code p-2 font-mono text-[11px] leading-snug whitespace-pre-wrap select-text">
+                {text}
+            </pre>
+            <div class="flex gap-1.5">
+                <button onClick={run}>Run check</button>
+                <button onClick={copy}>Copy report</button>
+            </div>
+        </details>
+    );
+};

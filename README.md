@@ -14,18 +14,26 @@ radial-menu/
   npc/radial-menu.txt   answers the client: your skills, item counts, inventory indexes
   client/               built by `npm run build` from src/ (don't edit; this is what the game serves)
   src/                  client source, compiled by Vite (Preact + Tailwind available)
-    index.js            entry point; loads ui.js (dynamic import, so a bad import shows an error)
-    ui.js               parent: overlay host, launcher button, shared helpers, game events
-    ui-radial.js        the overlay: hotkey, drift, fire
-    ui-settings.js      the settings window
-    ui-macros.js        the Macros tab: library of named commands with an icon
-    wheel.js            wheel renderer + its CSS (used by both UIs)
+    index.jsx           entry point: shadow-root host, renders the components below
+    app.js              shared services (bridge, store, toasts, input guard, slot info) + game events
+    hooks.js            AppContext, a tiny observable value, useStore / useValue / usePointerGuard
+    fire.js             using a slot: hotbar for skills and items, a command for macros
+    components/
+      Settings.jsx        the settings window (contents in settings/)
+      SettingsButton.jsx  the draggable launcher button
+      RadialMenu.jsx      the overlay: hotkey, drift, fire
+      Toasts.jsx          short messages at the bottom of the screen
+      Wheel.jsx           wheel renderer (used by the overlay and the settings preview)
+      Badge.jsx           skill / item / macro icon with initials fallback
+      settings/           window frame, picker tabs, wheel preview, slot list, options, diagnostics
+        macros/           the Macros tab: library of named commands with an icon
     bridge.js           everything that talks to the game through `api`
     settings.js         defaults, sanitising, hotkey helpers, settings + per-character loadout store
     skill-info.js       skill name / icon aegisName lookups, backed by skill-data.js
     geometry.js         pure wheel maths
-    dom.js              small DOM helpers
-    styles.css          Tailwind entry; import with `?inline` and inject into the shadow root
+    styles.css          Tailwind entry + theme (colours, px scales) and the shared button/field look;
+                        imported with `?inline` and injected into each shadow root
+    cx.js               joins class names
   renewal/
     skill-data.js       (generated): export const SKILLS = { 5: { name: 'Bash', aegisName: 'sm_bash' }, ... }
   pre-renewal/

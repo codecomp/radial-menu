@@ -1,0 +1,69 @@
+/*
+ * A round badge for a skill, item or macro: its icon when one loads, its initials
+ * on a stable colour until then (or when there is no icon).
+ */
+
+import { useEffect, useState } from 'preact/hooks';
+import { useApp } from '../hooks.js';
+import { cx } from '../cx.js';
+
+/** Up to two letters for a badge with no icon: "Magnum Break" -> "MA". */
+export const getInitials = (name) => {
+    return (
+        String(name)
+            .replace(/[^A-Za-z0-9 ]/g, '')
+            .trim()
+            .slice(0, 2) || '?'
+    ).toUpperCase();
+};
+
+/** A stable colour for a badge, so the same skill or item always looks the same. */
+export const badgeColor = (type, id) => {
+    const family = { item: 160, macro: 280 }[type] ?? 0;
+    return `hsl(${(family + id * 47) % 360} 42% 40%)`;
+};
+
+/** The image url for a { type, id } icon, or null while it loads / when there is none. */
+const useIconUrl = (icon) => {
+    const { iconUrlFor } = useApp();
+    const [url, setUrl] = useState(null);
+    const iconType = icon ? icon.type : null;
+    const iconId = icon ? icon.id : null;
+    useEffect(() => {
+        let current = true;
+        setUrl(null);
+        iconUrlFor(iconType ? { type: iconType, id: iconId } : null)
+            .then((next) => current && setUrl(next || null))
+            .catch(() => {});
+        return () => {
+            current = false;
+        };
+    }, [iconType, iconId]);
+    return url;
+};
+
+/**
+ * type / id: what the badge stands for (picks the fallback colour).
+ * name:      used for the initials.
+ * icon:      { type: 'skill'|'item', id } whose picture to show, or null for none.
+ * class:     size and anything else the place it sits in needs.
+ * style:     extra inline styles (the wheel sizes its badges this way, as it scales).
+ */
+export const Badge = ({ type, id, name, icon, class: className, style }) => {
+    const url = useIconUrl(icon);
+    return (
+        <div
+            class={cx(
+                'grid flex-none place-items-center rounded-full bg-cover bg-center font-bold text-white',
+                className
+            )}
+            style={{
+                backgroundColor: badgeColor(type, id || 0),
+                backgroundImage: url ? `url("${url}")` : '',
+                ...style,
+            }}
+        >
+            {url ? null : getInitials(name || '?')}
+        </div>
+    );
+};

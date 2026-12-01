@@ -4,6 +4,8 @@
  * No DOM here.
  */
 
+import { insertAt, swapItems } from './geometry.js';
+
 export const MOD_NAME = 'radial-menu';
 export const VERSION = '0.5.0';
 
@@ -229,6 +231,27 @@ export const createStore = (api, charKey = () => null) => {
             loadout = sanitizeLoadout(next);
             pref.set('loadout:' + loadoutKey, loadout);
             emit('loadout');
+        },
+        /**
+         * Put { type, id, name?, level? } on the wheel at `index` (the end by default).
+         * Returns null when added, or why not: 'full' | 'duplicate'.
+         */
+        addToLoadout(entry, index) {
+            const current = store.ensureLoadout();
+            if (current.length >= MAX_SLOTS) return 'full';
+            if (current.some((slot) => slot.type === entry.type && slot.id === entry.id)) return 'duplicate';
+            const { type, id, name, level } = entry;
+            store.setLoadout(insertAt(current, index ?? current.length, { type, id, name, level }));
+            return null;
+        },
+        removeFromLoadout(index) {
+            store.setLoadout(store.loadout.filter((_, i) => i !== index));
+        },
+        /** Exchange the slots at two positions; every other slot stays where it is. Out-of-range is ignored. */
+        swapInLoadout(first, second) {
+            const count = store.loadout.length;
+            if (first === second || first < 0 || second < 0 || first >= count || second >= count) return;
+            store.setLoadout(swapItems(store.loadout, first, second));
         },
     };
     return store;

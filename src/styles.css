@@ -1,7 +1,11 @@
 /*
  * Tailwind for the mod. This file is never loaded into the page: it is imported as a string
- * (`styles.css?inline`) and put inside our shadow root (see shadow-css.js), so none of it,
+ * (`styles.css?inline`) and put inside our shadow roots (see shadow-css.js), so none of it,
  * Preflight included, can reach the game's DOM, and the game's CSS can't reach ours.
+ *
+ * Components style themselves with utility classes. What lives here: the colour palette
+ * (as theme tokens, so `bg-panel`, `text-muted`, `border-edge`... exist), the wheel's pop-in
+ * animation, and one shared look for buttons and form fields.
  */
 
 /* Declared before Tailwind's own layers so it is the lowest priority: Preflight's `:host` rule wins over it. */
@@ -9,6 +13,75 @@
 
 /* source('.') = only scan src/ for class names (not client/, which is build output). */
 @import 'tailwindcss' source('.');
+
+@theme {
+    --font-sans: system-ui, 'Segoe UI', Roboto, sans-serif;
+
+    /*
+     * Pixel scales. Tailwind's defaults are in rem, and rem follows the game page's root font
+     * size, not ours: pinning them keeps the UI the same size whatever the page does.
+     */
+    --spacing: 4px;
+    --text-xs: 12px;
+    --text-sm: 14px;
+    --text-base: 16px;
+    --text-lg: 18px;
+    --radius-xs: 2px;
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+
+    /* windows and fields */
+    --color-panel: #151c2e; /* window background */
+    --color-titlebar: #26345a;
+    --color-field: #121a2e; /* inputs, lists */
+    --color-hover: #1c2744;
+    --color-selected: #2b3d6b;
+    --color-edge: #44527a; /* control borders */
+    --color-line: #33406a; /* list borders, dividers */
+    --color-code: #0f1627; /* diagnostics report */
+
+    /* text */
+    --color-ink: #dbe2f2;
+    --color-bright: #f4f6fb;
+    --color-label: #b9c6e6;
+    --color-muted: #8fa0c8;
+    --color-bad: #f0a0a8;
+
+    /* the wheel and overlay */
+    --color-hub: #101626;
+    --color-wheel: #1c2740;
+    --color-rim: #becdeb; /* thin outlines, used with opacity */
+    --color-accent: #f0c24f; /* the highlighted slot, the drag label */
+    --color-accent-ink: #2a1f00;
+    --color-accent-rim: #fff6d8;
+    --color-error: #5a1f24;
+    --color-error-rim: #c96a72;
+
+    --animate-pop: pop 0.09s ease-out;
+    @keyframes pop {
+        from {
+            transform: scale(0.72);
+            opacity: 0;
+        }
+        to {
+            transform: scale(1);
+            opacity: 1;
+        }
+    }
+}
+
+@layer base {
+    /* One look for every button and field; components only add layout (and the odd override). */
+    button,
+    select,
+    input:where([type='text'], [type='search'], [type='number']) {
+        @apply rounded border border-edge bg-field px-1.5 py-1 text-xs text-ink;
+    }
+    button {
+        @apply cursor-pointer hover:bg-hover disabled:cursor-default disabled:opacity-40;
+    }
+}
 
 @layer host-reset {
     /* Stop inherited styles (font, colour, letter-spacing, cursor...) flowing in from the page. */
