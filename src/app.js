@@ -142,6 +142,9 @@ export const createApp = (api) => {
      */
     const inGame = createValue(bridge.charKey() != null);
 
+    /** True during a loading screen (zoning): from map:leave until the next map:enter. The launcher hides. */
+    const loading = createValue(false);
+
     /** { open } for the settings window. A new object every time, so asking to open an open window shows it again. */
     const settingsOpen = createValue({ open: false });
     /** Set by <Settings /> once its window exists: { kind, isOpen() }. */
@@ -200,6 +203,7 @@ export const createApp = (api) => {
     try {
         onDispose(
             api.on('map:enter', () => {
+                loading.set(false);
                 inGame.set(true);
                 store.ensureWheels();
                 refreshData();
@@ -207,10 +211,18 @@ export const createApp = (api) => {
         );
         // 'exit' is a chosen leave (logout, back to character select); a lost connection
         // only shows as map:leave with reason 'disconnected'.
-        onDispose(api.on('exit', () => inGame.set(false)));
+        onDispose(
+            api.on('exit', () => {
+                loading.set(false);
+                inGame.set(false);
+            })
+        );
         onDispose(
             api.on('map:leave', ({ reason } = {}) => {
-                if (reason === 'disconnected') inGame.set(false);
+                if (reason === 'disconnected') {
+                    loading.set(false);
+                    inGame.set(false);
+                } else loading.set(true);
             })
         );
         onDispose(
@@ -255,6 +267,7 @@ export const createApp = (api) => {
         refreshData,
         settingsOpen,
         inGame,
+        loading,
         openSettings,
         closeSettings,
         toggleSettings,

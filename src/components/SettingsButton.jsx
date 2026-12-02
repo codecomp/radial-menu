@@ -7,15 +7,18 @@
  * sits above everything, but this button must stay under the game's windows.
  */
 
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { useApp, useDrag, usePointerGuard, useValue } from '../hooks.js';
 
-/** The button's CSS. Its host has no Tailwind; this is all it needs. */
+/**
+ * The button's CSS. Its host has no Tailwind; this is all it needs. The class is our own
+ * name, not the other mods' shared "launcher", so nothing aimed at theirs finds ours.
+ */
 export const launcherCss = `
-.launcher { position: fixed; z-index: 8999; font: bold 11px Tahoma, sans-serif; padding: 4px 9px;
+.radial-launcher { position: fixed; z-index: 8999; font: bold 11px Tahoma, sans-serif; padding: 4px 9px;
   border: 1px solid #6d8fc2; border-radius: 4px; background: linear-gradient(#f4f7fd, #d5e0f2);
   color: #1f3f73; cursor: pointer; user-select: none; white-space: nowrap; box-shadow: 0 1px 3px #0005; }
-.launcher:hover { border-color: #3c6fc0; color: #0d2b5a; }
+.radial-launcher:hover { border-color: #3c6fc0; color: #0d2b5a; }
 * { cursor: inherit !important; }
 `;
 
@@ -30,8 +33,11 @@ const clampPosition = ({ right, top }) => ({
 });
 
 export const SettingsButton = () => {
-    const { store, toggleSettings, inGame } = useApp();
-    const showing = useValue(inGame);
+    const { store, toggleSettings, inGame, loading } = useApp();
+    // Only in game, and not during a loading screen.
+    const playing = useValue(inGame);
+    const isLoading = useValue(loading);
+    const showing = playing && !isLoading;
     const guard = usePointerGuard();
     const startDrag = useDrag();
     const button = useRef(null);
@@ -47,6 +53,27 @@ export const SettingsButton = () => {
             off();
         };
     }, [store]);
+
+    // Place the button ourselves rather than through a style prop, and put it back if
+    // anything else changes it. Code aimed at other mods' "launcher" buttons used to strip
+    // `right` from ours when zoning; Preact would never write it again (its value hadn't
+    // changed), so the button fell to the left edge.
+    useLayoutEffect(() => {
+        const element = button.current;
+        if (!element) return;
+        const right = `${position.right}px`;
+        const top = `${position.top}px`;
+        const apply = () => {
+            const style = element.style;
+            if (style.right !== right) style.right = right;
+            if (style.top !== top) style.top = top;
+            for (const other of ['left', 'bottom', 'transform']) if (style[other]) style.removeProperty(other);
+        };
+        apply();
+        const observer = new MutationObserver(apply);
+        observer.observe(element, { attributes: true, attributeFilter: ['style'] });
+        return () => observer.disconnect();
+    }, [showing, position.right, position.top]);
 
     if (!showing) return null;
 
@@ -73,9 +100,8 @@ export const SettingsButton = () => {
     return (
         <div
             ref={button}
-            class="launcher"
+            class="radial-launcher"
             title="Radial menu settings (@radial)"
-            style={{ right: `${position.right}px`, top: `${position.top}px` }}
             {...guard}
             onMouseDown={onMouseDown}
         >
