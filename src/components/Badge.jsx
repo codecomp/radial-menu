@@ -48,12 +48,14 @@ const useIconUrl = (icon) => {
  * name:      used for the initials.
  * icon:      { type: 'skill'|'item', id } whose picture to show, or null for none.
  * class:     size and anything else the place it sits in needs.
+ * plain:     show any icon loose, with no coloured circle (initials keep theirs).
  * style:     extra inline styles (the wheel sizes its badges this way, as it scales).
  */
-export const Badge = ({ type, id, name, icon, class: className, style }) => {
+export const Badge = ({ type, id, name, icon, plain = false, class: className, style }) => {
     const url = useIconUrl(icon);
     // A skill's icon is drawn as is: no coloured circle behind it, and no rounding to clip its corners.
-    const bare = Boolean(url) && icon.type === 'skill';
+    // `plain` does the same for every icon (the wheel draws them all loose on its disc).
+    const bare = Boolean(url) && (plain || icon.type === 'skill');
     return (
         <div
             class={cx(

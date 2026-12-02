@@ -1,4 +1,4 @@
-# Radial Menu 0.7.2
+# Radial Menu 0.8.0
 
 Hold a key, a wheel of your chosen skills and items appears at the mouse, drift towards one, release the key to use it.
 

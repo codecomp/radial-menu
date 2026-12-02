@@ -2,6 +2,7 @@
 
 import { useState } from 'preact/hooks';
 import { useApp } from '../../hooks.js';
+import { THEMES } from '../../settings.js';
 import { TextInput } from './TextInput.jsx';
 import { Note, Row, Section } from './parts.jsx';
 
@@ -70,8 +71,11 @@ export const Options = () => {
                     value={settings.theme}
                     onChange={(event) => store.patchSettings({ theme: event.currentTarget.value })}
                 >
-                    <option value="dark">Dark</option>
-                    <option value="light">Light</option>
+                    {Object.entries(THEMES).map(([value, name]) => (
+                        <option key={value} value={value}>
+                            {name}
+                        </option>
+                    ))}
                 </select>
             </Row>
             <SliderRow label="Size" setting="size" min={60} max={150} step={5} format={(v) => `${v}%`} />

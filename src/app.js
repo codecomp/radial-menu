@@ -79,7 +79,7 @@ export const createApp = (api) => {
         return slot.castLevel;
     };
 
-    /** Name / sub-label / whether it is usable right now, for a slot. */
+    /** Name / sub-label / item count (items only) / whether it is usable right now, for a slot. */
     const describeSlot = (slot) => {
         if (slot.type === 'macro') {
             const macro = findMacro(slot.id);
@@ -95,6 +95,7 @@ export const createApp = (api) => {
             return {
                 name: (info && info.name) || realStoredName(slot) || `Item #${slot.id}`,
                 sub: stock ? `x${stock.count}` : '',
+                count: stock ? stock.count : null,
                 known: stock ? stock.count > 0 : true,
             };
         }

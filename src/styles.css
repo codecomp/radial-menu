@@ -48,14 +48,25 @@
     --color-muted: #8fa0c8;
     --color-bad: #f0a0a8;
 
-    /* the wheel and overlay */
+    /* the classic wheel (Dark / Light themes) */
     --color-hub: #101626;
     --color-wheel: #1c2740;
     --color-rim: #becdeb; /* thin outlines, used with opacity */
-    --color-accent: #f0c24f; /* the highlighted slot, the drag label */
-    --color-accent-ink: #2a1f00;
     --color-accent-rim: #fff6d8;
     --color-badge-rim: #ffffff; /* ring round the wheel's badges, used with opacity */
+
+    /* the ornate wheel (Ornate themes): a dark ring, gilt filigree, a yellow-green glow on the chosen slot */
+    --color-disc: #07141a; /* the disc's edge */
+    --color-disc-core: #1a3940; /* the disc's centre, which it fades out from */
+    --color-gild: #c9a45c; /* filigree, rims */
+    --color-gild-bright: #f6e2a4; /* filigree highlights */
+    --color-glow: #d4ea3a; /* the chosen slot's wedge and the hub's pointer */
+    --color-title: #f2d27a; /* the chosen slot's name in the hub */
+    --color-count: #ffffff; /* item counts on the icons */
+    --color-shade: #000000; /* outlines behind the wheel's text */
+
+    --color-accent: #f0c24f; /* the classic wheel's highlighted slot, the drag label */
+    --color-accent-ink: #2a1f00;
     --color-error: #5a1f24;
     --color-error-rim: #c96a72;
     --color-error-ink: #ffffff;
@@ -103,10 +114,20 @@
         --color-hub: #f8faff;
         --color-wheel: #e4eaf6;
         --color-rim: #2f416b;
-        --color-accent: #f0c24f;
-        --color-accent-ink: #2a1f00;
         --color-accent-rim: #9a740c;
         --color-badge-rim: #2f416b;
+
+        --color-disc: #d9cfb4;
+        --color-disc-core: #fbf7ec;
+        --color-gild: #8a6624;
+        --color-gild-bright: #4a3608;
+        --color-glow: #8fae0e;
+        --color-title: #5e420a;
+        --color-count: #1f2a3d;
+        --color-shade: #ffffff;
+
+        --color-accent: #f0c24f;
+        --color-accent-ink: #2a1f00;
         --color-error: #fde3e5;
         --color-error-rim: #c96a72;
         --color-error-ink: #5a1f24;

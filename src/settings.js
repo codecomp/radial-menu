@@ -22,6 +22,23 @@ export const DEFAULT_TRIGGER = { kind: 'key', code: 'Backquote', key: '`', ctrl:
 /** Mouse buttons a wheel can open from (MouseEvent.button). Left and right click stay with the game. */
 export const MOUSE_BUTTONS = { 1: 'Middle mouse', 3: 'Mouse back', 4: 'Mouse forward' };
 
+/**
+ * The themes, as setting value -> name in the Theme list. Each is a light or dark colour set
+ * (themeMode) and a wheel design (wheelStyle); our windows only follow the colour set.
+ */
+export const THEMES = {
+    dark: 'Dark',
+    light: 'Light',
+    'ornate-dark': 'Ornate dark',
+    'ornate-light': 'Ornate light',
+};
+
+/** 'light' | 'dark': the colour set a theme uses. */
+export const themeMode = (theme) => (theme === 'light' || theme === 'ornate-light' ? 'light' : 'dark');
+
+/** 'ornate' | 'classic': the wheel a theme draws. */
+export const wheelStyle = (theme) => (String(theme).startsWith('ornate-') ? 'ornate' : 'classic');
+
 export const DEFAULTS = {
     mode: 'release', // 'release' = letting go uses it, 'drift' = uses it once you drift far enough
     size: 100, // percent
@@ -29,7 +46,7 @@ export const DEFAULTS = {
     driftDistance: 90, // px, drift mode only
     timeoutMs: 0, // 0 = never auto-hide
     showLabels: true,
-    theme: 'dark', // 'dark' | 'light': the look of the wheel and our windows
+    theme: 'dark', // one of THEMES: the look of the wheel and our windows
     scratchSlot: 35, // hotbar slot (0..35) the wheel borrows to fire things
     settleMs: 60, // wait between assigning that slot and pressing it
     launcher: { right: 145, top: 118 },
@@ -50,7 +67,7 @@ export const sanitizeSettings = (raw) => {
         driftDistance: clamp(r.driftDistance, 40, 250, DEFAULTS.driftDistance),
         timeoutMs: clamp(r.timeoutMs, 0, 10000, 0),
         showLabels: r.showLabels !== false,
-        theme: r.theme === 'light' ? 'light' : 'dark',
+        theme: Object.hasOwn(THEMES, r.theme) ? r.theme : DEFAULTS.theme,
         scratchSlot: Math.round(clamp(r.scratchSlot, 0, 35, DEFAULTS.scratchSlot)),
         settleMs: Math.round(clamp(r.settleMs, 0, 1000, DEFAULTS.settleMs)),
         launcher: {
